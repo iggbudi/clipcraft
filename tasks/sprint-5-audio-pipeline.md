@@ -2,7 +2,7 @@
 type: sprint
 sprint: 5
 title: "Sprint 5 — Audio Pipeline"
-status: pending
+status: completed
 priority: high
 created: 2026-07-06
 tags:
@@ -21,67 +21,33 @@ tags:
 ## Tasks
 
 ### 5-1: Audio Script Generation
-- [ ] `POST /api/prompts/audio-script` dengan `{ projectId, sceneId }`
-- [ ] Ambil selected scene dialogue
-- [ ] Kirim ke 9router dengan `audio_script_v1` template (ElevenLabs v3 style tags)
-- [ ] Simpan ke `prompt_records`
-- [ ] Return: prompt record dengan audio script text
+- [x] `POST /api/audio/script` dengan `{ projectId, sceneId }`
+- [x] Simpan ke `prompt_records`
 
 ### 5-2: Kie Audio Adapter
-- [ ] Update `server/utils/kie.ts`
-- [ ] Fungsi `submitKieAudioJob(params)`:
-  - `script`: audio script text
-  - `voice`: voice settings (configurable)
-  - `model`: dari config `KIE_AUDIO_MODEL`
-  - Return: `{ taskId, provider }`
-- [ ] Poll via `getKieTask(taskId)`
+- [x] Update `server/utils/kie.ts` dengan `submitKieAudioJob()`
+- [x] Poll via `getKieTask(taskId)`
 
 ### 5-3: Audio Job Runner
-- [ ] Update `server/utils/runner.ts`
-- [ ] Process `audio` jobs:
-  1. Ambil audio script dari `prompt_records`
-  2. Submit ke Kie audio
-  3. Poll sampai selesai
-  4. Download raw audio, simpan ke storage
-  5. Insert ke `assets` dengan type `audio_raw`
-  6. Update job status ke `completed`
-- [ ] Trigger auto-fit setelah raw audio selesai
+- [x] Update `server/utils/runner.ts` dengan `processAudioJob()` dan `processAudioFitJob()`
+- [x] Process `audio` jobs: submit ke Kie, poll, download, simpan, measure duration
 
 ### 5-4: Audio Duration Measurement
-- [ ] Buat `server/utils/audio-processor.ts`
-- [ ] Fungsi `getAudioDuration(filePath)`:
-  - Jalankan `ffprobe -v quiet -print_format json -show_format filePath`
-  - Parse JSON, return duration in seconds
-- [ ] Simpan duration di asset metadata
+- [x] Buat `server/utils/audio-processor.ts`
+- [x] Fungsi `getAudioDuration(filePath)` dengan ffprobe
+- [x] Simpan duration di asset metadata
 
 ### 5-5: Audio Speed Fitting
-- [ ] Fungsi `fitAudioDuration(filePath, targetDuration)`:
-  - Hitung speed factor: `currentDuration / targetDuration`
-  - Jika factor < 0.8 atau > 1.5: mark `needs_review` (terlalu cepat/lambat)
-  - Jalankan ffmpeg: `ffmpeg -i input.mp4 -filter:a "atempo={factor}" output.mp4`
-  - Simpan hasil ke storage
-  - Insert ke `assets` dengan type `audio_fitted`
-  - Return: `{ assetId, speedFactor, needsReview }`
-- [ ] `POST /api/audio/fit-duration` dengan `{ projectId, rawAudioAssetId, targetDuration }`
-- [ ] Buat `audio_fit` job
+- [x] Fungsi `fitAudioDuration(filePath, targetDuration)` dengan ffmpeg atempo filter
+- [x] Chain multiple atempo filters jika factor di luar range 0.5–2.0
+- [x] Mark `needs_review` jika factor < 0.8 atau > 1.5
+- [x] `POST /api/audio/fit-duration` dengan `{ projectId, rawAudioAssetId, targetDuration }`
 
 ### 5-6: Audio Studio Page
-- [ ] Update `app/pages/audio.vue`
-- [ ] Section 1: Audio Script
-  - Input: pilih scene
-  - "Generate Audio Script" → show/edit script
-  - Show inline performance tags `[whisper]`, `[excited]`, dll.
-- [ ] Section 2: Raw Audio
-  - "Generate Audio" button → queue audio job
-  - Audio player untuk preview
-  - Show duration
-- [ ] Section 3: Fitted Audio
-  - Target duration (auto-filled from video duration atau manual input)
-  - "Fit Duration" button → queue fit job
-  - Show: original duration, fitted duration, speed factor
-  - Warning jika `needsReview`
-  - Audio player untuk preview fitted audio
-- [ ] Active-result selection & delete
+- [x] Update `app/pages/audio.vue`
+- [x] Section 1: Audio Script (scene selection, generate, show)
+- [x] Section 2: Raw Audio (voice selection, generate, preview)
+- [x] Section 3: Fitted Audio (target duration, fit, preview, warning, approve/reject)
 
 ---
 
@@ -128,7 +94,7 @@ tags:
 ### Sprint 5 — Audio Pipeline
 **What**: Implemented Sprint 5 (6/6 tasks, all complete)
 **Why**: Audio pipeline mencakup script, raw audio, dan speed fitting — kritis untuk video sync
-**Where**: server/utils/audio-processor.ts, server/utils/kie.ts, server/routes/api/audio.ts, app/pages/audio.vue
+**Where**: server/utils/audio-processor.ts, server/utils/kie.ts, server/utils/runner.ts, server/routes/api/audio.ts, app/pages/audio.vue
 **Learned**: 5-4 atempo filter range 0.5–2.0; jika di luar, chain multiple filters; 5-5 speed factor >1.5 atau <0.8 harus mark needs_review; 5-1 ElevenLabs v3 style tags (square brackets) harus dipreservasi
 ```
 

@@ -110,6 +110,55 @@ export async function getKieTask(taskId: string): Promise<KieTaskStatus> {
   }
 }
 
+export interface KieAudioParams {
+  script: string
+  voice?: string
+  model?: string
+}
+
+export async function submitKieAudioJob(params: KieAudioParams): Promise<KieTaskResult> {
+  const config = getConfig()
+
+  if (!config.kieApiKey) {
+    throw new Error('KIE_API_KEY is not configured')
+  }
+
+  const model = params.model || config.kieAudioModel
+  if (!model) {
+    throw new Error('No model specified and KIE_AUDIO_MODEL is not configured')
+  }
+
+  const url = `${config.kieBaseUrl.replace(/\/$/, '')}/v1/audio/speech`
+
+  const body: any = {
+    model,
+    input: params.script,
+    voice: params.voice || 'alloy',
+    response_format: 'mp3',
+  }
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${config.kieApiKey}`,
+    },
+    body: JSON.stringify(body),
+  })
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => 'Unknown error')
+    throw new Error(`Kie audio API error (${response.status}): ${errorText}`)
+  }
+
+  const data = await response.json() as any
+
+  return {
+    taskId: data.id || data.task_id || '',
+    provider: 'kie',
+  }
+}
+
 export function extractKieMediaUrls(response: any): string[] {
   const urls: string[] = []
 

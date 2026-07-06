@@ -278,6 +278,203 @@ export async function processImageJob(jobId: string) {
   }
 }
 
+export async function processAudioJob(jobId: string) {
+  const job = await getJob(jobId)
+  if (!job) {
+    throw new Error(`Job ${jobId} not found`)
+  }
+
+  await updateJobStatus(jobId, 'running')
+  await addJobEvent(jobId, 'started')
+
+  try {
+    const payload = JSON.parse(String(job.payload || '{}'))
+    const { promptRecordId, voice } = payload
+
+    // Get audio script
+    const promptResult = await query(
+      'SELECT output_text FROM prompt_records WHERE id = ?',
+      [promptRecordId]
+    )
+
+    if (promptResult.rows.length === 0) {
+      throw new Error(`Prompt record ${promptRecordId} not found`)
+    }
+
+    const scriptText = String(promptResult.rows[0].output_text || '')
+
+    // Submit to Kie audio
+    const kieResult = await submitKieAudioJob({
+      script: scriptText,
+      voice,
+    })
+
+    // Update job with Kie task ID
+    await updateJobStatus(jobId, 'running', { kieTaskId: kieResult.taskId })
+    await addJobEvent(jobId, 'submitted', { kieTaskId: kieResult.taskId })
+
+    // Poll for completion
+    let attempts = 0
+    const maxAttempts = 60
+    const pollInterval = 5000
+
+    while (attempts < maxAttempts) {
+      await new Promise(resolve => setTimeout(resolve, pollInterval))
+      attempts++
+
+      const taskStatus = await getKieTask(kieResult.taskId)
+
+      if (taskStatus.status === 'completed' && taskStatus.outputUrl) {
+        // Download and save the audio
+        const audioResponse = await fetch(taskStatus.outputUrl)
+        if (!audioResponse.ok) {
+          throw new Error(`Failed to download audio: ${audioResponse.status}`)
+        }
+
+        const audioBuffer = Buffer.from(await audioResponse.arrayBuffer())
+        const filename = `audio_raw_${Date.now()}.mp3`
+
+        const saveResult = await saveFile(
+          audioBuffer,
+          filename,
+          'audio/mpeg',
+          String(job.project_id || '')
+        )
+
+        const assetId = saveResult.id
+
+        // Get duration
+        const { getAudioDuration } = await import('./audio-processor')
+        const fullPath = join(process.cwd(), 'storage', 'media', saveResult.path)
+        const { duration } = await getAudioDuration(fullPath)
+
+        // Insert as raw audio asset
+        await query(
+          `INSERT INTO assets (id, project_id, type, path, filename, mime, size, metadata, created_at)
+           VALUES (?, ?, 'audio_raw', ?, ?, ?, ?, ?, datetime('now'))`,
+          [
+            assetId,
+            String(job.project_id || ''),
+            saveResult.path,
+            saveResult.filename,
+            saveResult.mime,
+            saveResult.size,
+            JSON.stringify({
+              duration,
+              promptRecordId,
+              kieTaskId: kieResult.taskId,
+              voice,
+            }),
+          ]
+        )
+
+        // Update job status
+        await updateJobStatus(jobId, 'completed', {
+          assetId,
+          duration,
+          kieTaskId: kieResult.taskId,
+        })
+
+        await addJobEvent(jobId, 'completed', {
+          assetId,
+          duration,
+        })
+
+        return { assetId, duration, url: saveResult.url }
+      } else if (taskStatus.status === 'failed') {
+        throw new Error(`Kie audio task failed: ${taskStatus.error || 'Unknown error'}`)
+      }
+
+      await updateJobStatus(jobId, 'running', {
+        kieTaskId: kieResult.taskId,
+        pollAttempts: attempts,
+      })
+    }
+
+    throw new Error('Kie audio task timeout')
+
+  } catch (error: any) {
+    const errorMessage = error.message || 'Unknown error'
+    await updateJobError(jobId, errorMessage)
+    await addJobEvent(jobId, 'failed', { error: errorMessage })
+    await incrementJobAttempts(jobId)
+    throw error
+  }
+}
+
+export async function processAudioFitJob(jobId: string) {
+  const job = await getJob(jobId)
+  if (!job) {
+    throw new Error(`Job ${jobId} not found`)
+  }
+
+  await updateJobStatus(jobId, 'running')
+  await addJobEvent(jobId, 'started')
+
+  try {
+    const payload = JSON.parse(String(job.payload || '{}'))
+    const { rawAudioAssetId, targetDuration } = payload
+
+    // Get raw audio asset
+    const assetResult = await query('SELECT * FROM assets WHERE id = ?', [rawAudioAssetId])
+    if (assetResult.rows.length === 0) {
+      throw new Error(`Asset ${rawAudioAssetId} not found`)
+    }
+
+    const asset = assetResult.rows[0] as any
+    const inputPath = join(process.cwd(), 'storage', 'media', asset.path)
+
+    // Fit audio duration
+    const { fitAudioDuration } = await import('./audio-processor')
+    const result = await fitAudioDuration(inputPath, targetDuration, String(job.project_id || ''))
+
+    // Insert fitted audio asset
+    const assetId = randomUUID()
+    await query(
+      `INSERT INTO assets (id, project_id, type, path, filename, mime, size, metadata, created_at)
+       VALUES (?, ?, 'audio_fitted', ?, ?, ?, ?, ?, datetime('now'))`,
+      [
+        assetId,
+        String(job.project_id || ''),
+        result.path,
+        `fitted_${Date.now()}.mp3`,
+        'audio/mpeg',
+        0, // Size will be updated later
+        JSON.stringify({
+          originalDuration: result.originalDuration,
+          fittedDuration: result.fittedDuration,
+          speedFactor: result.speedFactor,
+          needsReview: result.needsReview,
+          reviewReason: result.reviewReason,
+          rawAudioAssetId,
+        }),
+      ]
+    )
+
+    // Update job status
+    const status = result.needsReview ? 'needs_review' : 'completed'
+    await updateJobStatus(jobId, status, {
+      assetId,
+      speedFactor: result.speedFactor,
+      needsReview: result.needsReview,
+    })
+
+    await addJobEvent(jobId, 'completed', {
+      assetId,
+      speedFactor: result.speedFactor,
+    })
+
+    return { assetId, ...result }
+
+  } catch (error: any) {
+    const errorMessage = error.message || 'Unknown error'
+    await updateJobError(jobId, errorMessage)
+    await addJobEvent(jobId, 'failed', { error: errorMessage })
+    await incrementJobAttempts(jobId)
+    throw error
+  }
+}
+
 // Poll for queued jobs and process them
 export async function runJobPoller() {
   try {
@@ -301,8 +498,11 @@ export async function runJobPoller() {
       await processPromptJob(jobId)
     } else if (kind === 'image') {
       await processImageJob(jobId)
+    } else if (kind === 'audio') {
+      await processAudioJob(jobId)
+    } else if (kind === 'audio_fit') {
+      await processAudioFitJob(jobId)
     }
-    // Other job kinds (audio, video) will be handled in later sprints
 
   } catch (error) {
     console.error('[runner] Job processing error:', error)
