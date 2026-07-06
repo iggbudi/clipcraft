@@ -8,8 +8,8 @@ export default defineEventHandler(async () => {
 
   // Check database
   try {
-    const db = getDb()
-    await db.execute('SELECT 1')
+    const db = await getDb()
+    db.run('SELECT 1')
     result.database = { ok: true }
   } catch (e: any) {
     result.database = { ok: false, reason: e.message }

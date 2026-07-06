@@ -10,9 +10,9 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@libsql/client": "^0.17.4",
     "@lucide/vue": "^1.23.0",
     "nuxt": "^4.4.8",
+    "sql.js": "^1.14.1",
     "vue": "^3.5.38",
     "vue-router": "^5.1.0",
     "zod": "^4.4.3"
