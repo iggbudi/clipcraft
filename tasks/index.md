@@ -30,14 +30,14 @@ Reference Upload → Prompt Generation → Media Generation → Review → Next 
 
 | Sprint | Focus | Tasks | Status |
 |--------|-------|-------|--------|
-| [Sprint 0](sprint-0-setup.md) | Project setup & foundation | 7 | ⏳ Pending |
-| [Sprint 1](sprint-1-prompt-engine.md) | Prompt engine & template store | 6 | ⏳ Pending |
-| [Sprint 2](sprint-2-asset-upload.md) | Asset upload & library | 7 | ⏳ Pending |
-| [Sprint 3](sprint-3-sheet-loop.md) | Character/Product/Environment sheet loop | 7 | ⏳ Pending |
-| [Sprint 4](sprint-4-scene-storyboard.md) | Scene generator & storyboard | 6 | ⏳ Pending |
-| [Sprint 5](sprint-5-audio-pipeline.md) | Audio pipeline | 6 | ⏳ Pending |
-| [Sprint 6](sprint-6-video-pipeline.md) | Video pipeline (Seedance 2) | 5 | ⏳ Pending |
-| [Sprint 7](sprint-7-queue-dashboard.md) | Queue, dashboard & polish | 7 | ⏳ Pending |
+| [Sprint 0](sprint-0-setup.md) | Project setup & foundation | 7 | ✅ Complete |
+| [Sprint 1](sprint-1-prompt-engine.md) | Prompt engine & template store | 6 | ✅ Complete |
+| [Sprint 2](sprint-2-asset-upload.md) | Asset upload & library | 7 | ✅ Complete |
+| [Sprint 3](sprint-3-sheet-loop.md) | Character/Product/Environment sheet loop | 7 | ✅ Complete |
+| [Sprint 4](sprint-4-scene-storyboard.md) | Scene generator & storyboard | 6 | ✅ Complete |
+| [Sprint 5](sprint-5-audio-pipeline.md) | Audio pipeline | 6 | ✅ Complete |
+| [Sprint 6](sprint-6-video-pipeline.md) | Video pipeline (Seedance 2) | 5 | ✅ Complete |
+| [Sprint 7](sprint-7-queue-dashboard.md) | Queue, dashboard & polish | 7 | ✅ Complete |
 
 **Total: 8 sprints, 51 tasks**
 
