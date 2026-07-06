@@ -79,6 +79,30 @@ export function getConfig(): Config {
   return _config
 }
 
+// Get dry run status from database (overrides env)
+export async function isDryRun(): Promise<boolean> {
+  try {
+    const result = await query(
+      "SELECT value FROM operator_settings WHERE key = 'dry_run'"
+    )
+    if (result.rows.length > 0) {
+      return String(result.rows[0].value || '') === 'true'
+    }
+  } catch (e) {
+    // Fallback to env config
+  }
+  return getConfig().dryRun
+}
+
+// Set dry run status in database
+export async function setDryRun(enabled: boolean): Promise<void> {
+  await query(
+    `INSERT OR REPLACE INTO operator_settings (key, value, description, updated_at)
+     VALUES ('dry_run', ?, 'Dry run mode - skip API calls and use mock responses', datetime('now'))`,
+    [enabled ? 'true' : 'false']
+  )
+}
+
 // Safe config for API response (no secrets)
 export function getPublicConfig() {
   const config = getConfig()

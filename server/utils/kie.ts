@@ -23,7 +23,7 @@ export async function submitKieImageJob(params: KieImageParams): Promise<KieTask
   const config = getConfig()
 
   // Dry run mode - return mock task ID
-  if (config.dryRun) {
+  if (await isDryRun()) {
     return {
       taskId: `dry-run-image-${Date.now()}`,
       provider: 'dry-run',
@@ -79,7 +79,7 @@ export async function getKieTask(taskId: string): Promise<KieTaskStatus> {
   const config = getConfig()
 
   // Dry run mode - return mock completed status
-  if (config.dryRun || taskId.startsWith('dry-run-')) {
+  if (taskId.startsWith('dry-run-') || await isDryRun()) {
     // Simulate a short delay for realism
     await new Promise(resolve => setTimeout(resolve, 100))
     
@@ -150,7 +150,7 @@ export async function submitKieAudioJob(params: KieAudioParams): Promise<KieTask
   const config = getConfig()
 
   // Dry run mode - return mock task ID
-  if (config.dryRun) {
+  if (await isDryRun()) {
     return {
       taskId: `dry-run-audio-${Date.now()}`,
       provider: 'dry-run',
@@ -201,7 +201,7 @@ export async function submitKieVideoJob(params: KieVideoParams): Promise<KieTask
   const config = getConfig()
 
   // Dry run mode - return mock task ID
-  if (config.dryRun) {
+  if (await isDryRun()) {
     return {
       taskId: `dry-run-video-${Date.now()}`,
       provider: 'dry-run',

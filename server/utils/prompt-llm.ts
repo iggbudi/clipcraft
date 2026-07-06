@@ -28,7 +28,7 @@ export async function callPromptLlm(params: CallPromptLlmParams): Promise<Prompt
   const config = getConfig()
 
   // Dry run mode - return mock response
-  if (config.dryRun) {
+  if (await isDryRun()) {
     // Extract template key from system message if available
     const systemMsg = params.messages.find(m => m.role === 'system')?.content || ''
     let templateKey = 'unknown'

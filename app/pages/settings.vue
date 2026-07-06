@@ -7,6 +7,26 @@
       ⚠️ DRY RUN MODE ACTIVE — No API calls will be made. Mock responses will be used.
     </div>
 
+    <!-- Dry Run Toggle -->
+    <section class="section">
+      <h2>🧪 Testing Mode</h2>
+      <div class="dry-run-toggle">
+        <div class="toggle-info">
+          <strong>Dry Run Mode</strong>
+          <p>When enabled, all API calls to Kie.ai and 9router will be skipped. Mock responses will be used instead.</p>
+        </div>
+        <label class="toggle-switch">
+          <input
+            type="checkbox"
+            :checked="isDryRun"
+            @change="toggleDryRun"
+          />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div v-if="dryRunLoading" class="loading-text">Updating...</div>
+    </section>
+
     <section class="section">
       <h2>Provider Status</h2>
       <div class="status-grid">
@@ -85,6 +105,7 @@ const error = ref<string | null>(null)
 const providers = ref<any>(null)
 const templates = ref<any[]>([])
 const isDryRun = ref(false)
+const dryRunLoading = ref(false)
 
 async function fetchSettings() {
   loading.value = true
@@ -99,6 +120,21 @@ async function fetchSettings() {
     error.value = e.message
   } finally {
     loading.value = false
+  }
+}
+
+async function toggleDryRun() {
+  dryRunLoading.value = true
+  try {
+    const result = await $fetch<any>('/api/settings', {
+      method: 'PATCH',
+      body: { dryRun: !isDryRun.value },
+    })
+    isDryRun.value = result.dryRun
+  } catch (e: any) {
+    alert('Failed to update dry run setting: ' + e.message)
+  } finally {
+    dryRunLoading.value = false
   }
 }
 
@@ -184,5 +220,70 @@ onMounted(fetchSettings)
   border-radius: 8px;
   margin-bottom: 1.5rem;
   font-weight: 500;
+}
+.dry-run-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  background: #f9f9f9;
+  border-radius: 8px;
+}
+.toggle-info {
+  flex: 1;
+}
+.toggle-info strong {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+.toggle-info p {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #666;
+}
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 50px;
+  height: 24px;
+  margin-left: 1rem;
+}
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.toggle-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  transition: 0.3s;
+  border-radius: 24px;
+}
+.toggle-slider:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: 0.3s;
+  border-radius: 50%;
+}
+input:checked + .toggle-slider {
+  background-color: #ff9800;
+}
+input:checked + .toggle-slider:before {
+  transform: translateX(26px);
+}
+.loading-text {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  color: #888;
 }
 </style>
