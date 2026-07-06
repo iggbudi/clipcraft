@@ -21,6 +21,7 @@ tags:
 3. **Timestamp wajib** — Setiap update diberi tanggal
 4. **Progress log** — Catat What/Why/Where/Learned setelah sprint selesai
 5. **Security first** — Checklist security di setiap sprint
+6. **Cek error.md** — Sebelum debugging, cek `docs/error.md` untuk solusi yang sudah diketahui
 
 ---
 
@@ -127,6 +128,42 @@ clipcraft/
 - Jangan fake data di dashboard
 - Jangan simpan provider URL sebagai storage permanen
 - Jangan skip progress log setelah sprint
+
+---
+
+## 📚 Dokumentasi Error
+
+**WAJIB**: Sebelum debugging error baru, cek `docs/error.md` terlebih dahulu!
+
+File `docs/error.md` berisi:
+- Daftar error yang sudah diketahui dan solusinya
+- Error spesifik Termux/Android (native modules, WASM, dll)
+- Best practices untuk menghindari error umum
+- Cara menambahkan error baru ke dokumentasi
+
+Format dokumentasi error:
+```markdown
+## Error #N: [Judul Error]
+
+**Tanggal**: YYYY-MM-DD
+**Sprint**: Sprint X
+**Severity**: Critical/High/Medium/Low
+**Environment**: Termux/All
+
+### Error Message
+```
+Error message lengkap
+```
+
+### Penyebab
+Penjelasan kenapa error terjadi
+
+### Solusi
+Langkah-langkah untuk fix
+
+### Catatan
+Pembelajaran atau tips tambahan
+```
 
 ---
 
