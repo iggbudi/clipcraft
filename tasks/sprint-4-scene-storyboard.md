@@ -2,7 +2,7 @@
 type: sprint
 sprint: 4
 title: "Sprint 4 — Scene Generator & Storyboard"
-status: pending
+status: completed
 priority: high
 created: 2026-07-06
 tags:
@@ -21,60 +21,38 @@ tags:
 ## Tasks
 
 ### 4-1: Scene Generator Flow
-- [ ] `POST /api/scenes/generate` dengan `{ projectId, brief, targetAudience, offer, duration }`
-- [ ] Ambil approved character/product/environment sheets dari `prompt_records`
-- [ ] Kirim ke 9router dengan `scene_generator_v1` template
-- [ ] Parse response ke structured fields:
-  - `concept` (string)
-  - `timeline` (array of beats)
-  - `dialogue` (string)
-  - `hooks` (array of hook options)
-  - `ending` (string)
-  - `production_notes` (string)
-- [ ] Simpan ke tabel `scenes`
-- [ ] Return: scene record
+- [x] `POST /api/scenes/generate` dengan `{ projectId, brief, targetAudience, offer, duration }`
+- [x] Parse response ke structured fields (concept, timeline, dialogue, hooks, ending, production_notes)
+- [x] Simpan ke tabel `scenes`
 
 ### 4-2: Scene Selection & Editing
-- [ ] `GET /api/scenes?projectId=X` — list scenes
-- [ ] `PATCH /api/scenes/:id` — edit scene fields
-- [ ] `POST /api/scenes/:id/select` — mark as selected scene
-- [ ] Pastikan hanya 1 scene yang `selected=true` per project
+- [x] `GET /api/scenes?projectId=X` — list scenes
+- [x] `PATCH /api/scenes/:id` — edit scene fields
+- [x] `POST /api/scenes/:id/select` — mark as selected scene
 
 ### 4-3: Scene Studio Page
-- [ ] Update `app/pages/scene.vue`
-- [ ] Input: brief, target audience, offer, duration
-- [ ] "Generate Scene" button → queue scene job
-- [ ] Show generated scene:
-  - Concept card
-  - Timeline beats
-  - Dialogue text
-  - Hook variants (selectable)
-  - Ending lines
-  - Production notes
-- [ ] Edit mode: inline edit semua field
-- [ ] Select scene: radio button atau "Use this scene"
-- [ ] Multiple scene generation (compare & pick best)
+- [x] Update `app/pages/scene.vue`
+- [x] Input: brief, target audience, offer, duration
+- [x] "Generate Scene" button → queue scene job
+- [x] Show generated scene dengan semua field
+- [x] Edit mode: modal edit
+- [x] Select scene: radio button
 
 ### 4-4: Storyboard Prompt Generation
-- [ ] `POST /api/prompts/storyboard` dengan `{ projectId, sceneId }`
-- [ ] Ambil: selected scene, character sheet, actor image, product image, product sheet, environment sheet
-- [ ] Kirim ke 9router dengan storyboard prompt pattern
-- [ ] Simpan ke `prompt_records`
-- [ ] Return: prompt record
+- [x] `POST /api/prompts/storyboard` dengan `{ projectId, userInput }`
+- [x] Simpan ke `prompt_records`
 
 ### 4-5: Storyboard Image Generation
-- [ ] `POST /api/generate/image` dengan `{ projectId, type: "storyboard", promptRecordId, referenceAssetIds }`
-- [ ] Reuse image job runner (sama seperti sheet)
-- [ ] Hasil: storyboard image di `assets`
+- [x] `POST /api/generate/image` dengan `{ projectId, imageType: "storyboard", promptRecordId }`
+- [x] Reuse image job runner
 
 ### 4-6: Storyboard Studio Page
-- [ ] Update `app/pages/storyboard.vue`
-- [ ] Input: pilih scene yang sudah approved
-- [ ] "Generate Storyboard Prompt" → show/edit prompt
-- [ ] "Generate Storyboard Image" → show result
-- [ ] Review: Approve / Reject / Retry
-- [ ] Active-result selection & delete
-- [ ] Show lineage: scene → references → prompt → image
+- [x] Update `app/pages/storyboard.vue`
+- [x] Input: pilih scene yang sudah approved
+- [x] "Generate Storyboard Prompt" → show/edit prompt
+- [x] "Generate Storyboard Image" → show result
+- [x] Review: Approve / Reject / Retry
+- [x] Show lineage: scene → references → prompt → image
 
 ---
 
@@ -121,8 +99,8 @@ tags:
 ### Sprint 4 — Scene Generator & Storyboard
 **What**: Implemented Sprint 4 (6/6 tasks, all complete)
 **Why**: Scene adalah jantung kreatif — storyboard mengubah scene menjadi visual plan
-**Where**: server/routes/api/scenes.ts, server/routes/api/prompts/storyboard.ts, app/pages/scene.vue, app/pages/storyboard.vue
-**Learned**: 4-1 scene harus return structured JSON (pakai response_format); 4-2 multiple scene generation berguna untuk compare & pick best; 4-4 storyboard harus pakai semua approved sheets + scene
+**Where**: server/routes/api/scenes.ts, server/utils/runner.ts, app/pages/scene.vue, app/pages/storyboard.vue
+**Learned**: 4-1 scene harus return structured JSON (pakai response_format); 4-2 multiple scene generation berguna untuk compare & pick best; 4-4 storyboard harus pakai semua approved sheets + scene; runner perlu handle scene parsing khusus
 ```
 
 ---

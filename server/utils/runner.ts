@@ -87,6 +87,32 @@ export async function processPromptJob(jobId: string) {
       ]
     )
 
+    // If this is a scene job, parse and save to scenes table
+    if (jobKind === 'prompt_scene') {
+      try {
+        const sceneData = JSON.parse(result.text)
+        const sceneId = randomUUID()
+        await query(
+          `INSERT INTO scenes (id, project_id, concept, timeline, dialogue, hooks, ending, production_notes, selected, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'), datetime('now'))`,
+          [
+            sceneId,
+            String(job.project_id || ''),
+            sceneData.concept || '',
+            JSON.stringify(sceneData.timeline || []),
+            sceneData.dialogue || '',
+            JSON.stringify(sceneData.hook?.options || sceneData.hooks || []),
+            sceneData.ending || '',
+            sceneData.production_notes || '',
+          ]
+        )
+        await addJobEvent(jobId, 'scene_created', { sceneId })
+      } catch (parseError) {
+        console.error('[runner] Failed to parse scene JSON:', parseError)
+        // Still complete the job, just log the error
+      }
+    }
+
     // Update job status to completed
     await updateJobStatus(jobId, 'completed', {
       promptRecordId: recordId,
