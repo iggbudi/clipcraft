@@ -556,6 +556,12 @@ Di environment seperti Termux, prioritaskan pure JavaScript packages:
 - Filter hanya CREATE statements
 - Handle "already exists" errors gracefully
 
+### 6. Konfigurasi via UI
+- Untuk setting yang sering berubah, sediakan toggle di UI
+- Simpan di database (operator_settings) agar persist
+- Prioritas: database > env variable
+- Contoh: dry run mode bisa di-toggle dari Settings page
+
 ---
 
 *Last updated: 2026-07-06*
