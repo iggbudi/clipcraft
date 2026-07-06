@@ -1,0 +1,132 @@
+import { getConfig } from './config'
+
+export interface KieImageParams {
+  prompt: string
+  images?: string[] // Array of image URLs
+  model?: string
+}
+
+export interface KieTaskResult {
+  taskId: string
+  provider: string
+}
+
+export interface KieTaskStatus {
+  status: 'pending' | 'processing' | 'completed' | 'failed'
+  outputUrl?: string
+  error?: string
+  progress?: number
+}
+
+export async function submitKieImageJob(params: KieImageParams): Promise<KieTaskResult> {
+  const config = getConfig()
+
+  if (!config.kieApiKey) {
+    throw new Error('KIE_API_KEY is not configured')
+  }
+
+  const model = params.model || config.kieImageModel
+  if (!model) {
+    throw new Error('No model specified and KIE_IMAGE_MODEL is not configured')
+  }
+
+  const url = `${config.kieBaseUrl.replace(/\/$/, '')}/v1/images/generations`
+
+  const body: any = {
+    model,
+    prompt: params.prompt,
+    n: 1,
+    size: '1024x1024',
+  }
+
+  // Add reference images if provided
+  if (params.images && params.images.length > 0) {
+    body.image = params.images
+  }
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${config.kieApiKey}`,
+    },
+    body: JSON.stringify(body),
+  })
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => 'Unknown error')
+    throw new Error(`Kie API error (${response.status}): ${errorText}`)
+  }
+
+  const data = await response.json() as any
+
+  return {
+    taskId: data.id || data.task_id || '',
+    provider: 'kie',
+  }
+}
+
+export async function getKieTask(taskId: string): Promise<KieTaskStatus> {
+  const config = getConfig()
+
+  if (!config.kieApiKey) {
+    throw new Error('KIE_API_KEY is not configured')
+  }
+
+  const url = `${config.kieBaseUrl.replace(/\/$/, '')}/v1/images/generations/${taskId}`
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: {
+      'Authorization': `Bearer ${config.kieApiKey}`,
+    },
+  })
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => 'Unknown error')
+    throw new Error(`Kie task status error (${response.status}): ${errorText}`)
+  }
+
+  const data = await response.json() as any
+
+  // Normalize status
+  let status: KieTaskStatus['status'] = 'pending'
+  if (data.status === 'succeeded' || data.status === 'completed') {
+    status = 'completed'
+  } else if (data.status === 'failed' || data.status === 'error') {
+    status = 'failed'
+  } else if (data.status === 'processing' || data.status === 'in_progress') {
+    status = 'processing'
+  }
+
+  // Extract output URL
+  const outputUrl = data.output?.[0] || data.data?.[0]?.url || data.url || undefined
+
+  return {
+    status,
+    outputUrl,
+    error: data.error || undefined,
+    progress: data.progress || undefined,
+  }
+}
+
+export function extractKieMediaUrls(response: any): string[] {
+  const urls: string[] = []
+
+  // Handle different response formats
+  if (Array.isArray(response.output)) {
+    urls.push(...response.output.filter(Boolean))
+  }
+
+  if (Array.isArray(response.data)) {
+    for (const item of response.data) {
+      if (item.url) urls.push(item.url)
+    }
+  }
+
+  if (response.url) {
+    urls.push(response.url)
+  }
+
+  return urls
+}

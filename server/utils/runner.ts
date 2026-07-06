@@ -1,6 +1,8 @@
 import { query } from './db'
 import { getJob, updateJobStatus, updateJobError, addJobEvent, incrementJobAttempts } from './jobs'
 import { callPromptLlm, buildPromptMessages } from './prompt-llm'
+import { submitKieImageJob, getKieTask } from './kie'
+import { saveFile } from './media-store'
 import { randomUUID } from 'crypto'
 
 // Template key mapping for job kinds
@@ -12,6 +14,14 @@ const TEMPLATE_KEY_MAP: Record<string, string> = {
   'prompt_storyboard': 'storyboard_prompt_v1',
   'prompt_audio_script': 'audio_script_v1',
   'prompt_video': 'seedance2_video_prompt_v1',
+}
+
+// Image type to template key mapping
+const IMAGE_TYPE_MAP: Record<string, string> = {
+  'character': 'character_sheet_prompt_v1',
+  'product': 'product_sheet_prompt_v1',
+  'environment': 'environment_sheet_prompt_v1',
+  'storyboard': 'storyboard_prompt_v1',
 }
 
 export async function processPromptJob(jobId: string) {
@@ -103,31 +113,170 @@ export async function processPromptJob(jobId: string) {
   }
 }
 
+export async function processImageJob(jobId: string) {
+  const job = await getJob(jobId)
+  if (!job) {
+    throw new Error(`Job ${jobId} not found`)
+  }
+
+  await updateJobStatus(jobId, 'running')
+  await addJobEvent(jobId, 'started')
+
+  try {
+    const payload = JSON.parse(String(job.payload || '{}'))
+    const { promptRecordId, referenceAssetIds, imageType } = payload
+
+    // Get prompt text
+    const promptResult = await query(
+      'SELECT output_text FROM prompt_records WHERE id = ?',
+      [promptRecordId]
+    )
+
+    if (promptResult.rows.length === 0) {
+      throw new Error(`Prompt record ${promptRecordId} not found`)
+    }
+
+    const promptText = String(promptResult.rows[0].output_text || '')
+
+    // Get reference image URLs
+    const refUrls: string[] = []
+    if (referenceAssetIds && referenceAssetIds.length > 0) {
+      const placeholders = referenceAssetIds.map(() => '?').join(',')
+      const refsResult = await query(
+        `SELECT path FROM assets WHERE id IN (${placeholders})`,
+        referenceAssetIds
+      )
+      for (const row of refsResult.rows) {
+        const path = String((row as any).path || '')
+        if (path) {
+          // Convert relative path to full URL for Kie
+          refUrls.push(`${process.env.APP_BASE_URL || 'http://localhost:3000'}/api/media/${path}`)
+        }
+      }
+    }
+
+    // Submit to Kie
+    const kieResult = await submitKieImageJob({
+      prompt: promptText,
+      images: refUrls.length > 0 ? refUrls : undefined,
+    })
+
+    // Update job with Kie task ID
+    await updateJobStatus(jobId, 'running', { kieTaskId: kieResult.taskId })
+    await addJobEvent(jobId, 'submitted', { kieTaskId: kieResult.taskId })
+
+    // Poll for completion
+    let attempts = 0
+    const maxAttempts = 60 // 5 minutes with 5-second intervals
+    const pollInterval = 5000 // 5 seconds
+
+    while (attempts < maxAttempts) {
+      await new Promise(resolve => setTimeout(resolve, pollInterval))
+      attempts++
+
+      const taskStatus = await getKieTask(kieResult.taskId)
+
+      if (taskStatus.status === 'completed' && taskStatus.outputUrl) {
+        // Download and save the generated image
+        const imageResponse = await fetch(taskStatus.outputUrl)
+        if (!imageResponse.ok) {
+          throw new Error(`Failed to download generated image: ${imageResponse.status}`)
+        }
+
+        const imageBuffer = Buffer.from(await imageResponse.arrayBuffer())
+        const filename = `${imageType || 'generated'}_${Date.now()}.png`
+
+        // Save to storage
+        const saveResult = await saveFile(
+          imageBuffer,
+          filename,
+          'image/png',
+          String(job.project_id || '')
+        )
+
+        // Insert as generated asset
+        const assetId = saveResult.id
+        await query(
+          `INSERT INTO assets (id, project_id, type, path, filename, mime, size, metadata, created_at)
+           VALUES (?, ?, 'generated', ?, ?, ?, ?, ?, datetime('now'))`,
+          [
+            assetId,
+            String(job.project_id || ''),
+            saveResult.path,
+            saveResult.filename,
+            saveResult.mime,
+            saveResult.size,
+            JSON.stringify({
+              imageType: imageType || 'unknown',
+              promptRecordId,
+              referenceAssetIds,
+              kieTaskId: kieResult.taskId,
+            }),
+          ]
+        )
+
+        // Update job status
+        await updateJobStatus(jobId, 'needs_review', {
+          assetId,
+          kieTaskId: kieResult.taskId,
+        })
+
+        await addJobEvent(jobId, 'completed', {
+          assetId,
+          kieTaskId: kieResult.taskId,
+        })
+
+        return { assetId, url: saveResult.url }
+
+      } else if (taskStatus.status === 'failed') {
+        throw new Error(`Kie task failed: ${taskStatus.error || 'Unknown error'}`)
+      }
+
+      // Update progress
+      await updateJobStatus(jobId, 'running', {
+        kieTaskId: kieResult.taskId,
+        pollAttempts: attempts,
+      })
+    }
+
+    throw new Error('Kie task timeout: exceeded maximum polling attempts')
+
+  } catch (error: any) {
+    const errorMessage = error.message || 'Unknown error'
+
+    await updateJobError(jobId, errorMessage)
+    await addJobEvent(jobId, 'failed', { error: errorMessage })
+    await incrementJobAttempts(jobId)
+
+    throw error
+  }
+}
+
 // Poll for queued jobs and process them
 export async function runJobPoller() {
   try {
     // Get queued jobs
     const result = await query(
-      `SELECT id FROM jobs WHERE status = 'queued' ORDER BY created_at ASC LIMIT 1`
+      `SELECT id, kind FROM jobs WHERE status = 'queued' ORDER BY created_at ASC LIMIT 1`
     )
 
     if (result.rows.length === 0) {
       return // No jobs to process
     }
 
-    const jobId = String(result.rows[0].id || '')
-    if (!jobId) return
-
-    const job = await getJob(jobId)
-    if (!job) return
-
+    const job = result.rows[0] as any
+    const jobId = String(job.id || '')
     const kind = String(job.kind || '')
+
+    if (!jobId) return
 
     // Process based on job kind
     if (kind.startsWith('prompt_')) {
       await processPromptJob(jobId)
+    } else if (kind === 'image') {
+      await processImageJob(jobId)
     }
-    // Other job kinds (image, audio, video) will be handled in later sprints
+    // Other job kinds (audio, video) will be handled in later sprints
 
   } catch (error) {
     console.error('[runner] Job processing error:', error)

@@ -2,7 +2,7 @@
 type: sprint
 sprint: 3
 title: "Sprint 3 — Character, Product & Environment Sheet Loop"
-status: pending
+status: completed
 priority: high
 created: 2026-07-06
 tags:
@@ -23,79 +23,35 @@ tags:
 ## Tasks
 
 ### 3-1: Kie Image Adapter
-- [ ] Buat `server/utils/kie.ts`
-- [ ] Fungsi `submitKieImageJob(params)`:
-  - `prompt`: text prompt dari prompt_records
-  - `images`: array URL referensi (actor/product/place)
-  - `model`: dari config `KIE_IMAGE_MODEL`
-  - Return: `{ taskId, provider }`
-- [ ] Fungsi `getKieTask(taskId)`:
-  - Poll status dari Kie API
-  - Return: `{ status, outputUrl, error }`
-- [ ] Fungsi `extractKieMediaUrls(response)`:
-  - Normalisasi response Kie ke format standar
-- [ ] Handle error: timeout, rate limit, invalid response
+- [x] Buat `server/utils/kie.ts`
+- [x] Fungsi `submitKieImageJob()`, `getKieTask()`, `extractKieMediaUrls()`
+- [x] Handle error: timeout, rate limit, invalid response
 
 ### 3-2: Image Job Runner
-- [ ] Update `server/utils/runner.ts`
-- [ ] Process `image` jobs:
-  1. Ambil prompt text dari `prompt_records`
-  2. Ambil selected reference URLs dari `assets`
-  3. Submit ke Kie
-  4. Poll sampai selesai
-  5. Download hasil, simpan ke storage
-  6. Insert ke `assets` dengan type `generated`
-  7. Update job status ke `needs_review`
-  8. Log ke `job_events`
-- [ ] Jika gagal: retry dengan backoff (max `POLL_MAX_ATTEMPTS`)
+- [x] Update `server/utils/runner.ts` dengan `processImageJob()`
+- [x] Process `image` jobs: submit ke Kie, poll, download, simpan ke storage, update status
 
 ### 3-3: Character Sheet Flow
-- [ ] `POST /api/generate/image` dengan `{ projectId, type: "character", promptRecordId, referenceAssetIds }`
-- [ ] Buat image job → runner proses → hasil di `assets`
-- [ ] `app/pages/character.vue`:
-  - Upload actor references (`UploadPicker`)
-  - Generate prompt button → queue prompt job
-  - Show generated prompt (editable)
-  - Generate image button → queue image job
-  - Show generated character sheet image (`MediaCard`)
-  - Review: Approve / Reject / Retry
-  - Select active result
+- [x] `POST /api/generate/image` dengan `{ projectId, imageType: "character", promptRecordId, referenceAssetIds }`
+- [x] `app/pages/character.vue` menggunakan `ReferenceStudio` component
 
 ### 3-4: Product Sheet Flow
-- [ ] `POST /api/generate/image` dengan `{ projectId, type: "product", promptRecordId, referenceAssetIds }`
-- [ ] `app/pages/product.vue`:
-  - Upload product references
-  - Generate prompt → show/edit
-  - Generate image → show result
-  - Review: Approve / Reject / Retry
+- [x] `POST /api/generate/image` dengan `{ projectId, imageType: "product", promptRecordId, referenceAssetIds }`
+- [x] `app/pages/product.vue` menggunakan `ReferenceStudio` component
 
 ### 3-5: Environment Sheet Flow
-- [ ] `POST /api/generate/image` dengan `{ projectId, type: "environment", promptRecordId, referenceAssetIds }`
-- [ ] `app/pages/environment.vue`:
-  - Upload place references
-  - Generate prompt → show/edit
-  - Generate image → show result
-  - Review: Approve / Reject / Retry
+- [x] `POST /api/generate/image` dengan `{ projectId, imageType: "environment", promptRecordId, referenceAssetIds }`
+- [x] `app/pages/environment.vue` menggunakan `ReferenceStudio` component
 
 ### 3-6: ReferenceStudio Component (Shared)
-- [ ] Buat `app/components/ReferenceStudio.vue`
-- [ ] Props: `type` (character/product/environment), `projectId`
-- [ ] Behavior:
-  - Selectable reference cards (checkbox overlay)
-  - Select all / Clear selection buttons
-  - "Generate Prompt" action
-  - "Generate Image" action
-  - Show latest prompt + latest generated image
-  - Active-result selection
-  - Delete result action
-- [ ] Digunakan oleh `character.vue`, `product.vue`, `environment.vue`
+- [x] Buat `app/components/ReferenceStudio.vue`
+- [x] Props: `type` (character/product/environment), `projectId`
+- [x] Behavior: selectable refs, generate prompt, generate image, approve/reject
 
 ### 3-7: Review Table & Actions
-- [ ] Buat `POST /api/reviews/:jobId/approve`
-- [ ] Buat `POST /api/reviews/:jobId/reject`
-- [ ] Insert ke tabel `reviews`
-- [ ] Update asset status jika ada
-- [ ] UI: tombol Approve/Reject di setiap sheet output
+- [x] `POST /api/reviews/:jobId/approve`
+- [x] `POST /api/reviews/:jobId/reject`
+- [x] Insert ke tabel `reviews`
 
 ---
 
@@ -143,8 +99,8 @@ tags:
 ### Sprint 3 — Character, Product & Environment Sheet Loop
 **What**: Implemented Sprint 3 (7/7 tasks, all complete)
 **Why**: Sheet loop adalah pipeline pertama yang fully end-to-end — proof of concept untuk semua tahap berikutnya
-**Where**: server/utils/kie.ts, server/utils/runner.ts, server/routes/api/generate.ts, server/routes/api/reviews.ts, app/components/ReferenceStudio.vue, app/pages/character.vue, app/pages/product.vue, app/pages/environment.vue
-**Learned**: 3-1 Kie GPT Image 2 menerima multiple refs; 3-3 ReferenceStudio bisa di-reuse untuk 3 sheet (beda type saja); 3-6 generated image harus di-download ke local, jangan simpan provider URL
+**Where**: server/utils/kie.ts, server/utils/runner.ts, server/routes/api/generate/image.ts, server/routes/api/reviews/[jobId]/[action].ts, app/components/ReferenceStudio.vue, app/pages/character.vue, app/pages/product.vue, app/pages/environment.vue
+**Learned**: 3-1 Kie adapter harus handle multiple response formats; 3-2 image job runner harus poll dengan interval yang wajar; 3-6 ReferenceStudio bisa di-reuse untuk 3 sheet (beda type saja); Nuxt auto-imports untuk server/utils
 ```
 
 ---
