@@ -116,6 +116,15 @@ export interface KieAudioParams {
   model?: string
 }
 
+export interface KieVideoParams {
+  prompt: string
+  images?: string[] // Reference images ordered by priority
+  audio?: string // Fitted audio URL
+  duration?: number
+  aspectRatio?: string
+  model?: string
+}
+
 export async function submitKieAudioJob(params: KieAudioParams): Promise<KieTaskResult> {
   const config = getConfig()
 
@@ -149,6 +158,59 @@ export async function submitKieAudioJob(params: KieAudioParams): Promise<KieTask
   if (!response.ok) {
     const errorText = await response.text().catch(() => 'Unknown error')
     throw new Error(`Kie audio API error (${response.status}): ${errorText}`)
+  }
+
+  const data = await response.json() as any
+
+  return {
+    taskId: data.id || data.task_id || '',
+    provider: 'kie',
+  }
+}
+
+export async function submitKieVideoJob(params: KieVideoParams): Promise<KieTaskResult> {
+  const config = getConfig()
+
+  if (!config.kieApiKey) {
+    throw new Error('KIE_API_KEY is not configured')
+  }
+
+  const model = params.model || config.kieVideoModel
+  if (!model) {
+    throw new Error('No model specified and KIE_VIDEO_MODEL is not configured')
+  }
+
+  const url = `${config.kieBaseUrl.replace(/\/$/, '')}/v1/videos/generations`
+
+  const body: any = {
+    model,
+    prompt: params.prompt,
+    duration: params.duration || 20,
+    aspect_ratio: params.aspectRatio || '9:16',
+  }
+
+  // Add reference images if provided (ordered by priority)
+  if (params.images && params.images.length > 0) {
+    body.image = params.images
+  }
+
+  // Add audio if provided
+  if (params.audio) {
+    body.audio = params.audio
+  }
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${config.kieApiKey}`,
+    },
+    body: JSON.stringify(body),
+  })
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => 'Unknown error')
+    throw new Error(`Kie video API error (${response.status}): ${errorText}`)
   }
 
   const data = await response.json() as any

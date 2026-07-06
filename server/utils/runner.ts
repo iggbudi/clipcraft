@@ -475,6 +475,157 @@ export async function processAudioFitJob(jobId: string) {
   }
 }
 
+export async function processVideoJob(jobId: string) {
+  const job = await getJob(jobId)
+  if (!job) {
+    throw new Error(`Job ${jobId} not found`)
+  }
+
+  await updateJobStatus(jobId, 'running')
+  await addJobEvent(jobId, 'started')
+
+  try {
+    const payload = JSON.parse(String(job.payload || '{}'))
+    const { promptRecordId, referenceAssetIds, fittedAudioAssetId, duration, aspectRatio } = payload
+
+    // Get video prompt
+    const promptResult = await query(
+      'SELECT output_text FROM prompt_records WHERE id = ?',
+      [promptRecordId]
+    )
+
+    if (promptResult.rows.length === 0) {
+      throw new Error(`Prompt record ${promptRecordId} not found`)
+    }
+
+    const promptText = String(promptResult.rows[0].output_text || '')
+
+    // Get reference image URLs (ordered by priority)
+    const refUrls: string[] = []
+    if (referenceAssetIds && referenceAssetIds.length > 0) {
+      const placeholders = referenceAssetIds.map(() => '?').join(',')
+      const refsResult = await query(
+        `SELECT path FROM assets WHERE id IN (${placeholders})`,
+        referenceAssetIds
+      )
+      for (const row of refsResult.rows) {
+        const path = String((row as any).path || '')
+        if (path) {
+          refUrls.push(`${process.env.APP_BASE_URL || 'http://localhost:3000'}/api/media/${path}`)
+        }
+      }
+    }
+
+    // Get fitted audio URL if provided
+    let audioUrl: string | undefined
+    if (fittedAudioAssetId) {
+      const audioResult = await query('SELECT path FROM assets WHERE id = ?', [fittedAudioAssetId])
+      if (audioResult.rows.length > 0) {
+        const audioPath = String((audioResult.rows[0] as any).path || '')
+        if (audioPath) {
+          audioUrl = `${process.env.APP_BASE_URL || 'http://localhost:3000'}/api/media/${audioPath}`
+        }
+      }
+    }
+
+    // Submit to Kie video
+    const kieResult = await submitKieVideoJob({
+      prompt: promptText,
+      images: refUrls.length > 0 ? refUrls : undefined,
+      audio: audioUrl,
+      duration: duration || 20,
+      aspectRatio: aspectRatio || '9:16',
+    })
+
+    // Update job with Kie task ID
+    await updateJobStatus(jobId, 'running', { kieTaskId: kieResult.taskId })
+    await addJobEvent(jobId, 'submitted', { kieTaskId: kieResult.taskId })
+
+    // Poll for completion (longer interval for video)
+    let attempts = 0
+    const maxAttempts = 120 // 10 minutes with 5-second intervals
+    const pollInterval = 5000
+
+    while (attempts < maxAttempts) {
+      await new Promise(resolve => setTimeout(resolve, pollInterval))
+      attempts++
+
+      const taskStatus = await getKieTask(kieResult.taskId)
+
+      if (taskStatus.status === 'completed' && taskStatus.outputUrl) {
+        // Download and save the video
+        const videoResponse = await fetch(taskStatus.outputUrl)
+        if (!videoResponse.ok) {
+          throw new Error(`Failed to download video: ${videoResponse.status}`)
+        }
+
+        const videoBuffer = Buffer.from(await videoResponse.arrayBuffer())
+        const filename = `video_${Date.now()}.mp4`
+
+        const saveResult = await saveFile(
+          videoBuffer,
+          filename,
+          'video/mp4',
+          String(job.project_id || '')
+        )
+
+        const assetId = saveResult.id
+
+        // Insert as video asset
+        await query(
+          `INSERT INTO assets (id, project_id, type, path, filename, mime, size, metadata, created_at)
+           VALUES (?, ?, 'video', ?, ?, ?, ?, ?, datetime('now'))`,
+          [
+            assetId,
+            String(job.project_id || ''),
+            saveResult.path,
+            saveResult.filename,
+            saveResult.mime,
+            saveResult.size,
+            JSON.stringify({
+              promptRecordId,
+              referenceAssetIds,
+              fittedAudioAssetId,
+              duration,
+              aspectRatio,
+              kieTaskId: kieResult.taskId,
+            }),
+          ]
+        )
+
+        // Update job status
+        await updateJobStatus(jobId, 'needs_review', {
+          assetId,
+          kieTaskId: kieResult.taskId,
+        })
+
+        await addJobEvent(jobId, 'completed', {
+          assetId,
+          kieTaskId: kieResult.taskId,
+        })
+
+        return { assetId, url: saveResult.url }
+      } else if (taskStatus.status === 'failed') {
+        throw new Error(`Kie video task failed: ${taskStatus.error || 'Unknown error'}`)
+      }
+
+      await updateJobStatus(jobId, 'running', {
+        kieTaskId: kieResult.taskId,
+        pollAttempts: attempts,
+      })
+    }
+
+    throw new Error('Kie video task timeout')
+
+  } catch (error: any) {
+    const errorMessage = error.message || 'Unknown error'
+    await updateJobError(jobId, errorMessage)
+    await addJobEvent(jobId, 'failed', { error: errorMessage })
+    await incrementJobAttempts(jobId)
+    throw error
+  }
+}
+
 // Poll for queued jobs and process them
 export async function runJobPoller() {
   try {
@@ -502,6 +653,8 @@ export async function runJobPoller() {
       await processAudioJob(jobId)
     } else if (kind === 'audio_fit') {
       await processAudioFitJob(jobId)
+    } else if (kind === 'video') {
+      await processVideoJob(jobId)
     }
 
   } catch (error) {
