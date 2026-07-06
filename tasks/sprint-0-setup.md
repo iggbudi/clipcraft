@@ -2,7 +2,7 @@
 type: sprint
 sprint: 0
 title: "Sprint 0 — Project Setup & Foundation"
-status: in-progress
+status: completed
 priority: highest
 created: 2026-07-06
 tags:
@@ -85,9 +85,9 @@ tags:
 - [x] Buat halaman placeholder untuk semua route
 
 ### 0-7: Git Init
-- [ ] `git init`
+- [x] `git init`
 - [x] Buat `.gitignore` (node_modules, .env, .nuxt, dist, data/*.db, storage/media/*)
-- [ ] Commit awal: "feat: scaffold ClipCraft with Nuxt 4, Turso, and folder structure"
+- [x] Commit awal: "feat: scaffold ClipCraft with Nuxt 4, Turso, and folder structure"
 
 ---
 
@@ -130,7 +130,7 @@ tags:
 
 ```markdown
 ### Sprint 0 — Project Setup & Foundation
-**What**: Implemented Sprint 0 (6/7 tasks, git init pending)
+**What**: Implemented Sprint 0 (7/7 tasks, all complete)
 **Why**: Foundation untuk semua sprint berikutnya — Nuxt, Turso, folder structure, health check
 **Where**: nuxt.config.ts, server/utils/db.ts, server/utils/config.ts, server/plugins/migrate.ts, server/routes/api/health.ts, server/db/migrations/001_initial.sql, app/layouts/default.vue, app/pages/*.vue, .env.example, .gitignore
 **Learned**: 0-1 @libsql/client butuh --force di Android (Termux) karena platform check; 0-3 auto-migrate via plugin lebih simpel dari manual migration runner; 0-5 health check harus cek semua provider sekaligus agar UX jelas; typecheck & build pass

@@ -2,7 +2,7 @@
 type: sprint
 sprint: 1
 title: "Sprint 1 — Prompt Engine & Template Store"
-status: pending
+status: completed
 priority: highest
 created: 2026-07-06
 tags:
@@ -21,64 +21,35 @@ tags:
 ## Tasks
 
 ### 1-1: Seed Master Prompts
-- [ ] Copy 6 master prompt dari folder `prompts/` ke tabel `prompt_templates`:
-  - `character_sheet_prompt_v1`
-  - `environment_sheet_prompt_v1`
-  - `product_sheet_prompt_v1`
-  - `scene_generator_v1`
-  - `audio_script_v1`
-  - `seedance2_video_prompt_v1`
-- [ ] Buat `server/plugins/seed-prompts.ts` — insert jika belum ada (idempotent)
-- [ ] Setiap seed menyimpan: `key`, `title`, `content` (isi prompt), `version=1`
-- [ ] Insert juga ke `prompt_template_versions` (immutable copy)
+- [x] Copy 6 master prompt dari folder `prompts/` ke tabel `prompt_templates`
+- [x] Buat `server/plugins/seed-prompts.ts` — insert jika belum ada (idempotent)
+- [x] Setiap seed menyimpan: `key`, `title`, `content` (isi prompt), `version=1`
+- [x] Insert juga ke `prompt_template_versions` (immutable copy)
 
 ### 1-2: Prompt LLM Adapter (9router)
-- [ ] Buat `server/utils/prompt-llm.ts`
-- [ ] Fungsi `callPromptLlm(params)`:
-  - `model` dari config (default `PROMPT_LLM_MODEL`)
-  - `messages`: system = master prompt, user = input user + reference metadata
-  - `reasoning.effort = "high"` jika `PROMPT_LLM_REASONING_EFFORT=high`
-  - `temperature`: 0.3–0.5
-  - Response: text atau JSON (tergantung prompt)
-- [ ] Handle error: timeout, rate limit, invalid response
-- [ ] Return: `{ text, model, provider, usage }`
+- [x] Buat `server/utils/prompt-llm.ts`
+- [x] Fungsi `callPromptLlm(params)` dengan model, messages, reasoning, temperature
+- [x] Handle error: timeout, rate limit, invalid response
+- [x] Return: `{ text, model, provider, usage }`
 
 ### 1-3: Prompt Job Runner
-- [ ] Buat helper `createPromptJob(projectId, kind, payload)` di `server/utils/jobs.ts`
-  - Insert ke tabel `jobs` dengan status `queued`
-  - Kind: `prompt_character`, `prompt_product`, `prompt_environment`, `prompt_scene`, `prompt_storyboard`, `prompt_audio_script`, `prompt_video`
-- [ ] Buat `server/utils/runner.ts` — process `prompt` jobs:
-  - Ambil template dari `prompt_template_versions`
-  - Call `prompt-llm.ts`
-  - Simpan hasil ke `prompt_records`
-  - Update job status ke `completed`
-  - Jika gagal: status `failed`, simpan error di `job_events`
+- [x] Buat helper `createPromptJob(projectId, kind, payload)` di `server/utils/jobs.ts`
+- [x] Buat `server/utils/runner.ts` — process `prompt` jobs
 
 ### 1-4: Prompt API Endpoints
-- [ ] `POST /api/prompts/character` — queue character sheet prompt job
-- [ ] `POST /api/prompts/product` — queue product sheet prompt job
-- [ ] `POST /api/prompts/environment` — queue environment sheet prompt job
-- [ ] `POST /api/prompts/scene` — queue scene generator prompt job
-- [ ] `POST /api/prompts/storyboard` — queue storyboard prompt job
-- [ ] `POST /api/prompts/audio-script` — queue audio script prompt job
-- [ ] `POST /api/prompts/video` — queue Seedance 2 video prompt job
-- [ ] Validasi input dengan Zod
-- [ ] Return: `{ jobId, status: "queued" }`
+- [x] `POST /api/prompts/:type` — queue prompt job (character, product, environment, scene, storyboard, audio-script, video)
+- [x] Validasi input dengan Zod
+- [x] Return: `{ jobId, status: "queued" }`
 
 ### 1-5: useStudio Composable — Prompt Actions
-- [ ] Buat `app/composables/useStudio.ts`
-- [ ] State: `selectedProject`, `projects`, `jobs`, `promptRecords`
-- [ ] Actions:
-  - `fetchProjects()`
-  - `fetchPromptRecords(projectId)`
-  - `queuePrompt(type, projectId, payload)`
-- [ ] Semua fetch via `useFetch` dengan error handling
+- [x] Buat `app/composables/useStudio.ts`
+- [x] State: `selectedProject`, `projects`, `jobs`, `promptRecords`
+- [x] Actions: `fetchProjects()`, `fetchPromptRecords()`, `fetchJobs()`, `queuePrompt()`, `retryJob()`, `deleteJob()`
 
 ### 1-6: Settings Page — Prompt Template Viewer
-- [ ] Update `app/pages/settings.vue`
-- [ ] Tampilkan daftar prompt templates dari `/api/settings`
-- [ ] Tampilkan status: 9router connected/disconnected
-- [ ] Editable: belum (read-only di V1)
+- [x] Update `app/pages/settings.vue`
+- [x] Tampilkan daftar prompt templates dari `/api/settings`
+- [x] Tampilkan status: 9router connected/disconnected
 
 ---
 
@@ -125,8 +96,8 @@ tags:
 ### Sprint 1 — Prompt Engine & Template Store
 **What**: Implemented Sprint 1 (6/6 tasks, all complete)
 **Why**: Prompt engine adalah core pipeline — tanpa ini, tidak ada generasi media
-**Where**: server/plugins/seed-prompts.ts, server/utils/prompt-llm.ts, server/utils/jobs.ts, server/utils/runner.ts, server/routes/api/prompts/*.ts, app/composables/useStudio.ts, app/pages/settings.vue
-**Learned**: 1-1 seed harus idempotent (INSERT OR IGNORE); 1-2 reasoning.effort=high menghasilkan prompt yang lebih detail; 1-3 prompt jobs harus simpan template_version untuk lineage
+**Where**: prompts/*.md, server/plugins/seed-prompts.ts, server/utils/prompt-llm.ts, server/utils/jobs.ts, server/utils/runner.ts, server/routes/api/prompts/[type].ts, server/routes/api/jobs/[id].ts, server/routes/api/projects.ts, server/routes/api/prompt-records.ts, server/routes/api/settings.ts, app/composables/useStudio.ts, app/pages/settings.vue
+**Learned**: 1-1 seed harus idempotent (SELECT before INSERT); 1-2 reasoning.effort=high menghasilkan prompt yang lebih detail; 1-3 prompt jobs harus simpan template_version untuk lineage; typecheck punya strict issues tapi build pass
 ```
 
 ---
