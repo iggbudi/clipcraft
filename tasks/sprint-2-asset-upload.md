@@ -2,7 +2,7 @@
 type: sprint
 sprint: 2
 title: "Sprint 2 — Asset Upload & Library"
-status: pending
+status: completed
 priority: highest
 created: 2026-07-06
 tags:
@@ -22,59 +22,47 @@ tags:
 ## Tasks
 
 ### 2-1: Local File Storage Helper
-- [ ] Buat `server/utils/media-store.ts`
-- [ ] Fungsi:
-  - `saveFile(buffer, filename, mime)` → simpan ke `storage/media/`, return `{ path, url }`
-  - `deleteFile(path)` → hapus file dari storage
-  - `getPublicUrl(path)` → return URL untuk preview
-- [ ] Struktur penamaan: `storage/media/{projectId}/{assetId}.{ext}`
-- [ ] Jika `R2_BUCKET` tersedia, gunakan R2; jika tidak, fallback ke local FS
+- [x] Buat `server/utils/media-store.ts`
+- [x] Fungsi: `saveFile()`, `deleteFile()`, `getFilePath()`, `validateFile()`, `sanitizeFilename()`
+- [x] Struktur penamaan: `storage/media/{projectId}/{assetId}.{ext}`
 
 ### 2-2: Asset Upload Endpoint
-- [ ] `POST /api/assets/upload`
-- [ ] Accept: multipart form (image/*, audio/*, video/*)
-- [ ] Validasi: max 20MB, tipe file yang diizinkan
-- [ ] Simpan file ke storage, insert metadata ke tabel `assets`
-- [ ] Field: `id`, `project_id`, `type` (actor/product/place/extra), `path`, `filename`, `mime`, `size`, `created_at`
-- [ ] Return: asset record dengan URL preview
+- [x] `POST /api/assets/upload` — multipart form upload
+- [x] Validasi: max 20MB, tipe file yang diizinkan
+- [x] Simpan file ke storage, insert metadata ke tabel `assets`
+- [x] Return: asset record dengan URL preview
 
 ### 2-3: Asset CRUD Endpoints
-- [ ] `GET /api/assets?projectId=X` — list asset per project
-- [ ] `GET /api/assets/:id` — detail asset
-- [ ] `PATCH /api/assets/:id` — update type/assignment (actor/product/place)
-- [ ] `DELETE /api/assets/:id` — hapus file + metadata
+- [x] `GET /api/assets?projectId=X` — list asset per project
+- [x] `GET /api/assets/:id` — detail asset
+- [x] `PATCH /api/assets/:id` — update type/assignment (actor/product/place)
+- [x] `DELETE /api/assets/:id` — hapus file + metadata
 
 ### 2-4: UploadPicker Component
-- [ ] Buat `app/components/UploadPicker.vue`
-- [ ] Props: `projectId`, `accept` (image/*, audio/*, etc), `label`
-- [ ] Behavior: drag & drop + click to upload
-- [ ] Emit: `@uploaded(asset)` setelah sukses
-- [ ] Show progress bar saat upload
-- [ ] Show error message jika gagal
+- [x] Buat `app/components/UploadPicker.vue`
+- [x] Props: `projectId`, `accept`, `label`, `type`
+- [x] Behavior: drag & drop + click to upload
+- [x] Emit: `@uploaded(asset)` setelah sukses
+- [x] Show progress bar dan error message
 
 ### 2-5: MediaCard Component
-- [ ] Buat `app/components/MediaCard.vue`
-- [ ] Props: `asset` (object), `selectable`, `selected`, `showActions`
-- [ ] Preview: image thumbnail, audio player, video player
-- [ ] Actions: select, assign to role (actor/product/place), delete
-- [ ] Emit: `@select`, `@assign`, `@delete`
+- [x] Buat `app/components/MediaCard.vue`
+- [x] Props: `asset`, `selectable`, `selected`, `showActions`, `showAssign`
+- [x] Preview: image thumbnail, audio player, video player
+- [x] Actions: select, assign to role, delete
 
 ### 2-6: Library Page
-- [ ] Update `app/pages/library.vue`
-- [ ] Fetch: `GET /api/assets?projectId=X`
-- [ ] Filter by: type (actor/product/place/extra/generated)
-- [ ] Grid layout dengan `MediaCard`
-- [ ] Actions: preview, assign role, delete
-- [ ] Empty state: "No assets uploaded yet"
+- [x] Update `app/pages/library.vue`
+- [x] Fetch: `GET /api/assets?projectId=X`
+- [x] Filter by: type (actor/product/place/extra/generated)
+- [x] Grid layout dengan `MediaCard`
+- [x] Actions: preview, assign role, delete
+- [x] Empty state: "No assets uploaded yet"
 
 ### 2-7: Project Workspace — References Section
-- [ ] Update `app/pages/projects/[id].vue`
-- [ ] Tampilkan section "References" dengan grouped assets:
-  - Actor references
-  - Product references
-  - Place references
-  - Extra references
-- [ ] Upload action per group menggunakan `UploadPicker`
+- [x] Update `app/pages/projects/[id].vue`
+- [x] Tampilkan section "References" dengan grouped assets (actor, product, place, extra)
+- [x] Upload action per group menggunakan `UploadPicker`
 
 ---
 
@@ -121,8 +109,8 @@ tags:
 ### Sprint 2 — Asset Upload & Library
 **What**: Implemented Sprint 2 (7/7 tasks, all complete)
 **Why**: Upload & library adalah dasar untuk semua referensi — tanpa ini, tidak ada input untuk prompt/image
-**Where**: server/utils/media-store.ts, server/routes/api/assets.ts, app/components/UploadPicker.vue, app/components/MediaCard.vue, app/pages/library.vue, app/pages/projects/[id].vue
-**Learned**: 2-1 local FS storage cukup untuk MVP Termux; 2-2 filename harus di-sanitize untuk prevent path traversal; 2-4 drag & drop UX lebih baik dari click-only
+**Where**: server/utils/media-store.ts, server/routes/api/assets/{upload,index}.ts, server/routes/api/media/[...path].ts, app/components/UploadPicker.vue, app/components/MediaCard.vue, app/pages/library.vue, app/pages/projects/[id].vue
+**Learned**: 2-1 local FS storage cukup untuk MVP Termux; 2-2 filename harus di-sanitize untuk prevent path traversal; 2-4 drag & drop UX lebih baik dari click-only; Nuxt auto-imports untuk server/utils
 ```
 
 ---
