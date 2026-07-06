@@ -1,4 +1,5 @@
 import { getConfig } from './config'
+import { getMockPromptResponse } from './dry-run'
 
 export interface PromptMessage {
   role: 'system' | 'user' | 'assistant'
@@ -25,6 +26,35 @@ export interface PromptLlmResult {
 
 export async function callPromptLlm(params: CallPromptLlmParams): Promise<PromptLlmResult> {
   const config = getConfig()
+
+  // Dry run mode - return mock response
+  if (config.dryRun) {
+    // Extract template key from system message if available
+    const systemMsg = params.messages.find(m => m.role === 'system')?.content || ''
+    let templateKey = 'unknown'
+    
+    // Try to detect template type from system message
+    if (systemMsg.includes('character') || systemMsg.includes('actor')) {
+      templateKey = 'character_sheet_prompt_v1'
+    } else if (systemMsg.includes('product')) {
+      templateKey = 'product_sheet_prompt_v1'
+    } else if (systemMsg.includes('environment') || systemMsg.includes('place')) {
+      templateKey = 'environment_sheet_prompt_v1'
+    } else if (systemMsg.includes('scene') || systemMsg.includes('UGC')) {
+      templateKey = 'scene_generator_v1'
+    } else if (systemMsg.includes('audio') || systemMsg.includes('ElevenLabs')) {
+      templateKey = 'audio_script_v1'
+    } else if (systemMsg.includes('Seedance') || systemMsg.includes('video')) {
+      templateKey = 'seedance2_video_prompt_v1'
+    }
+
+    return {
+      text: getMockPromptResponse(templateKey),
+      model: 'dry-run-model',
+      provider: 'dry-run',
+      usage: { promptTokens: 100, completionTokens: 200, totalTokens: 300 },
+    }
+  }
 
   if (!config.promptLlmApiKey) {
     throw new Error('PROMPT_LLM_API_KEY is not configured')

@@ -10,7 +10,10 @@ export default defineEventHandler(async () => {
   )
 
   return {
-    providers: config,
+    providers: {
+      ...config,
+      dryRun: config.dryRun || false,
+    },
     templates: templatesResult.rows,
   }
 })

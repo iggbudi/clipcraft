@@ -2,6 +2,11 @@
   <div class="settings">
     <h1>Settings</h1>
 
+    <!-- Dry Run Banner -->
+    <div v-if="isDryRun" class="dry-run-banner">
+      ⚠️ DRY RUN MODE ACTIVE — No API calls will be made. Mock responses will be used.
+    </div>
+
     <section class="section">
       <h2>Provider Status</h2>
       <div class="status-grid">
@@ -79,6 +84,7 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const providers = ref<any>(null)
 const templates = ref<any[]>([])
+const isDryRun = ref(false)
 
 async function fetchSettings() {
   loading.value = true
@@ -87,6 +93,8 @@ async function fetchSettings() {
     const data = await $fetch('/api/settings')
     providers.value = data.providers
     templates.value = data.templates
+    // Check if dry run is active
+    isDryRun.value = data.providers?.dryRun || false
   } catch (e: any) {
     error.value = e.message
   } finally {
@@ -167,5 +175,14 @@ onMounted(fetchSettings)
   background: #fff;
   border: 1px solid #dc3545;
   border-radius: 8px;
+}
+.dry-run-banner {
+  background: #fff3e0;
+  color: #e65100;
+  padding: 1rem;
+  border: 1px solid #ff9800;
+  border-radius: 8px;
+  margin-bottom: 1.5rem;
+  font-weight: 500;
 }
 </style>

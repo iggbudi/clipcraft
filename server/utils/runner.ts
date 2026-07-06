@@ -203,22 +203,42 @@ export async function processImageJob(jobId: string) {
       const taskStatus = await getKieTask(kieResult.taskId)
 
       if (taskStatus.status === 'completed' && taskStatus.outputUrl) {
-        // Download and save the generated image
-        const imageResponse = await fetch(taskStatus.outputUrl)
-        if (!imageResponse.ok) {
-          throw new Error(`Failed to download generated image: ${imageResponse.status}`)
+        let saveResult: any
+        
+        // Check if this is a dry run
+        if (taskStatus.outputUrl.startsWith('dry-run://')) {
+          // Generate placeholder image
+          const { generatePlaceholderImage } = await import('./dry-run')
+          const placeholder = generatePlaceholderImage(
+            String(job.project_id || ''),
+            imageType || 'generated'
+          )
+          
+          saveResult = {
+            id: placeholder.id,
+            path: placeholder.path,
+            url: placeholder.url,
+            filename: `dry_run_${imageType || 'generated'}_${Date.now()}.png`,
+            mime: 'image/png',
+            size: 1024,
+          }
+        } else {
+          // Download and save the generated image
+          const imageResponse = await fetch(taskStatus.outputUrl)
+          if (!imageResponse.ok) {
+            throw new Error(`Failed to download generated image: ${imageResponse.status}`)
+          }
+
+          const imageBuffer = Buffer.from(await imageResponse.arrayBuffer())
+          const filename = `${imageType || 'generated'}_${Date.now()}.png`
+
+          saveResult = await saveFile(
+            imageBuffer,
+            filename,
+            'image/png',
+            String(job.project_id || '')
+          )
         }
-
-        const imageBuffer = Buffer.from(await imageResponse.arrayBuffer())
-        const filename = `${imageType || 'generated'}_${Date.now()}.png`
-
-        // Save to storage
-        const saveResult = await saveFile(
-          imageBuffer,
-          filename,
-          'image/png',
-          String(job.project_id || '')
-        )
 
         // Insert as generated asset
         const assetId = saveResult.id
@@ -325,28 +345,51 @@ export async function processAudioJob(jobId: string) {
       const taskStatus = await getKieTask(kieResult.taskId)
 
       if (taskStatus.status === 'completed' && taskStatus.outputUrl) {
-        // Download and save the audio
-        const audioResponse = await fetch(taskStatus.outputUrl)
-        if (!audioResponse.ok) {
-          throw new Error(`Failed to download audio: ${audioResponse.status}`)
+        let saveResult: any
+        let duration = 15.5 // Default mock duration
+        
+        // Check if this is a dry run
+        if (taskStatus.outputUrl.startsWith('dry-run://')) {
+          // Generate placeholder audio
+          const { generatePlaceholderAudio } = await import('./dry-run')
+          const placeholder = generatePlaceholderAudio(
+            String(job.project_id || '')
+          )
+          
+          saveResult = {
+            id: placeholder.id,
+            path: placeholder.path,
+            url: placeholder.url,
+            filename: `dry_run_audio_${Date.now()}.mp3`,
+            mime: 'audio/mpeg',
+            size: 1024,
+          }
+          duration = placeholder.duration
+        } else {
+          // Download and save the audio
+          const audioResponse = await fetch(taskStatus.outputUrl)
+          if (!audioResponse.ok) {
+            throw new Error(`Failed to download audio: ${audioResponse.status}`)
+          }
+
+          const audioBuffer = Buffer.from(await audioResponse.arrayBuffer())
+          const filename = `audio_raw_${Date.now()}.mp3`
+
+          saveResult = await saveFile(
+            audioBuffer,
+            filename,
+            'audio/mpeg',
+            String(job.project_id || '')
+          )
+
+          // Get duration
+          const { getAudioDuration } = await import('./audio-processor')
+          const fullPath = join(process.cwd(), 'storage', 'media', saveResult.path)
+          const durationResult = await getAudioDuration(fullPath)
+          duration = durationResult.duration
         }
 
-        const audioBuffer = Buffer.from(await audioResponse.arrayBuffer())
-        const filename = `audio_raw_${Date.now()}.mp3`
-
-        const saveResult = await saveFile(
-          audioBuffer,
-          filename,
-          'audio/mpeg',
-          String(job.project_id || '')
-        )
-
         const assetId = saveResult.id
-
-        // Get duration
-        const { getAudioDuration } = await import('./audio-processor')
-        const fullPath = join(process.cwd(), 'storage', 'media', saveResult.path)
-        const { duration } = await getAudioDuration(fullPath)
 
         // Insert as raw audio asset
         await query(
@@ -553,21 +596,41 @@ export async function processVideoJob(jobId: string) {
       const taskStatus = await getKieTask(kieResult.taskId)
 
       if (taskStatus.status === 'completed' && taskStatus.outputUrl) {
-        // Download and save the video
-        const videoResponse = await fetch(taskStatus.outputUrl)
-        if (!videoResponse.ok) {
-          throw new Error(`Failed to download video: ${videoResponse.status}`)
+        let saveResult: any
+        
+        // Check if this is a dry run
+        if (taskStatus.outputUrl.startsWith('dry-run://')) {
+          // Generate placeholder video
+          const { generatePlaceholderVideo } = await import('./dry-run')
+          const placeholder = generatePlaceholderVideo(
+            String(job.project_id || '')
+          )
+          
+          saveResult = {
+            id: placeholder.id,
+            path: placeholder.path,
+            url: placeholder.url,
+            filename: `dry_run_video_${Date.now()}.mp4`,
+            mime: 'video/mp4',
+            size: 1024,
+          }
+        } else {
+          // Download and save the video
+          const videoResponse = await fetch(taskStatus.outputUrl)
+          if (!videoResponse.ok) {
+            throw new Error(`Failed to download video: ${videoResponse.status}`)
+          }
+
+          const videoBuffer = Buffer.from(await videoResponse.arrayBuffer())
+          const filename = `video_${Date.now()}.mp4`
+
+          saveResult = await saveFile(
+            videoBuffer,
+            filename,
+            'video/mp4',
+            String(job.project_id || '')
+          )
         }
-
-        const videoBuffer = Buffer.from(await videoResponse.arrayBuffer())
-        const filename = `video_${Date.now()}.mp4`
-
-        const saveResult = await saveFile(
-          videoBuffer,
-          filename,
-          'video/mp4',
-          String(job.project_id || '')
-        )
 
         const assetId = saveResult.id
 

@@ -37,6 +37,9 @@ const envSchema = z.object({
   pollIntervalSeconds: z.coerce.number().default(5),
   pollMaxAttempts: z.coerce.number().default(30),
   pollConcurrency: z.coerce.number().default(2),
+
+  // Dry Run
+  dryRun: z.coerce.boolean().default(false),
 })
 
 export type Config = z.infer<typeof envSchema>
@@ -70,6 +73,7 @@ export function getConfig(): Config {
     pollIntervalSeconds: process.env.POLL_INTERVAL_SECONDS,
     pollMaxAttempts: process.env.POLL_MAX_ATTEMPTS,
     pollConcurrency: process.env.POLL_CONCURRENCY,
+    dryRun: process.env.DRY_RUN,
   })
 
   return _config
@@ -90,5 +94,6 @@ export function getPublicConfig() {
       baseUrl: config.kieBaseUrl,
     },
     ffmpeg: { configured: !!config.ffmpegPath },
+    dryRun: config.dryRun,
   }
 }

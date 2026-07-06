@@ -1,4 +1,5 @@
 import { getConfig } from './config'
+import { generatePlaceholderImage, generatePlaceholderAudio, generatePlaceholderVideo } from './dry-run'
 
 export interface KieImageParams {
   prompt: string
@@ -20,6 +21,14 @@ export interface KieTaskStatus {
 
 export async function submitKieImageJob(params: KieImageParams): Promise<KieTaskResult> {
   const config = getConfig()
+
+  // Dry run mode - return mock task ID
+  if (config.dryRun) {
+    return {
+      taskId: `dry-run-image-${Date.now()}`,
+      provider: 'dry-run',
+    }
+  }
 
   if (!config.kieApiKey) {
     throw new Error('KIE_API_KEY is not configured')
@@ -68,6 +77,18 @@ export async function submitKieImageJob(params: KieImageParams): Promise<KieTask
 
 export async function getKieTask(taskId: string): Promise<KieTaskStatus> {
   const config = getConfig()
+
+  // Dry run mode - return mock completed status
+  if (config.dryRun || taskId.startsWith('dry-run-')) {
+    // Simulate a short delay for realism
+    await new Promise(resolve => setTimeout(resolve, 100))
+    
+    // Return a placeholder URL that will be handled by the runner
+    return {
+      status: 'completed',
+      outputUrl: `dry-run://placeholder/${taskId}`,
+    }
+  }
 
   if (!config.kieApiKey) {
     throw new Error('KIE_API_KEY is not configured')
@@ -128,6 +149,14 @@ export interface KieVideoParams {
 export async function submitKieAudioJob(params: KieAudioParams): Promise<KieTaskResult> {
   const config = getConfig()
 
+  // Dry run mode - return mock task ID
+  if (config.dryRun) {
+    return {
+      taskId: `dry-run-audio-${Date.now()}`,
+      provider: 'dry-run',
+    }
+  }
+
   if (!config.kieApiKey) {
     throw new Error('KIE_API_KEY is not configured')
   }
@@ -170,6 +199,14 @@ export async function submitKieAudioJob(params: KieAudioParams): Promise<KieTask
 
 export async function submitKieVideoJob(params: KieVideoParams): Promise<KieTaskResult> {
   const config = getConfig()
+
+  // Dry run mode - return mock task ID
+  if (config.dryRun) {
+    return {
+      taskId: `dry-run-video-${Date.now()}`,
+      provider: 'dry-run',
+    }
+  }
 
   if (!config.kieApiKey) {
     throw new Error('KIE_API_KEY is not configured')
