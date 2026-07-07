@@ -4,6 +4,7 @@ import { callPromptLlm, buildPromptMessages } from './prompt-llm'
 import { submitKieImageJob, getKieTask } from './kie'
 import { saveFile } from './media-store'
 import { randomUUID } from 'crypto'
+import { join } from 'path'
 
 // Template key mapping for job kinds
 const TEMPLATE_KEY_MAP: Record<string, string> = {

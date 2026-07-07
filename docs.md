@@ -365,3 +365,33 @@ During QA, `DRY_RUN=false` also exposed a config parsing bug: `z.coerce.boolean(
 - QA fake server used a dummy key and did not print real credentials.
 - No provider secrets or generated payloads are exposed to browser routes.
 - Env boolean parsing only affects local runtime configuration and does not add new user-controlled SQL or filesystem paths.
+
+## 2026-07-07 - Audio Job Failed With Missing join Import
+
+### Problem
+
+After Kie audio generation completed, the runner failed while saving/inspecting the audio file:
+
+```text
+Job processing error: join is not defined
+```
+
+### Cause
+
+`server/utils/runner.ts` uses `join()` when building local media paths for audio duration checks, but the file did not import `join` from Node's `path` module. The bug only surfaced after audio reached the completed-output branch.
+
+### Fix
+
+- Added `import { join } from 'path'` to `server/utils/runner.ts`.
+- This covers raw audio duration inspection and audio fit duration path construction in the same runner module.
+
+### QA Check
+
+- Run `npx vue-tsc --noEmit`.
+- Run `npm run build`.
+- Scanned `server/utils/runner.ts` to confirm every `join()` use now has the module import available.
+
+### Security Check
+
+- Import-only runtime fix; no new input, SQL, network, or filesystem write behavior was introduced.
+- No secrets or provider credentials changed.
