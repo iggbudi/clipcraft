@@ -204,15 +204,15 @@ function normalizeKieVoice(voice: string | undefined, model: string): string {
   }
 
   const voiceMap: Record<string, string> = {
-    alloy: 'Rachel',
-    echo: 'Adam',
-    fable: 'Antoni',
-    onyx: 'Arnold',
-    nova: 'Bella',
-    shimmer: 'Elli',
+    alloy: '21m00Tcm4TlvDq8ikWAM',
+    echo: 'pNInz6obpgDQGcFmaJgB',
+    fable: 'ErXwobaYiN019PkySvjV',
+    onyx: 'VR6AewLTigWG4xSOukaG',
+    nova: 'EXAVITQu4vr4xnSDxMaL',
+    shimmer: 'MF3mGyEYCl7XYWbV9V6O',
   }
 
-  return voiceMap[voice || ''] || voice || 'Rachel'
+  return voiceMap[voice || ''] || voice || '21m00Tcm4TlvDq8ikWAM'
 }
 
 function detectKieLanguageCode(text: string): string {

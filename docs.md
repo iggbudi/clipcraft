@@ -1,5 +1,40 @@
 # ClipCraft Engineering Notes
 
+## 2026-07-07 - Kie Audio Rejected Premade Voice Names
+
+### Problem
+
+Audio generation still failed after choosing Alloy and Nova:
+
+```text
+Kie audio API error (500): This voice is not within the range of allowed options
+```
+
+### Cause
+
+The app mapped UI voice choices to ElevenLabs premade voice names (`Rachel`, `Bella`, etc.). Kie rejected those names for the active audio model/account and accepted voice values need to be ElevenLabs voice IDs. This differs from the visible TTS docs example that shows `Rachel`, while Kie dialogue examples already use voice IDs.
+
+### Fix
+
+- Updated `server/utils/kie.ts` so TTS voice aliases map to ElevenLabs premade voice IDs.
+- Kept existing UI values (`alloy`, `nova`, etc.) for compatibility with queued job payloads.
+- Updated `app/pages/audio.vue` dropdown labels to show the actual premade voice names.
+
+### QA Check
+
+- Run `npx vue-tsc --noEmit`.
+- Run `npm run build`.
+- Ran fake Kie audio submit test and verified:
+  - Alloy sends `21m00Tcm4TlvDq8ikWAM`.
+  - Nova sends `EXAVITQu4vr4xnSDxMaL`.
+  - Indonesian scripts still send `language_code: "id"`.
+
+### Security Check
+
+- Voice ID mappings are static public provider IDs, not credentials.
+- No API keys, Authorization headers, or provider secrets were added or logged.
+- UI label change does not affect authorization, SQL, or filesystem access.
+
 ## 2026-07-07 - Kie Audio Voice Rejection Was Reported As Missing Task ID
 
 ### Problem

@@ -38,12 +38,12 @@
       <div class="form-group">
         <label>Voice</label>
         <select v-model="voice" class="select">
-          <option value="alloy">Alloy</option>
-          <option value="echo">Echo</option>
-          <option value="fable">Fable</option>
-          <option value="onyx">Onyx</option>
-          <option value="nova">Nova</option>
-          <option value="shimmer">Shimmer</option>
+        <option value="alloy">Rachel - female neutral</option>
+        <option value="nova">Bella - female soft</option>
+        <option value="echo">Adam - male narrator</option>
+        <option value="fable">Antoni - male warm</option>
+        <option value="onyx">Arnold - male deep</option>
+        <option value="shimmer">Elli - female young</option>
         </select>
       </div>
 
