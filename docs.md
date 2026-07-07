@@ -1,5 +1,39 @@
 # ClipCraft Engineering Notes
 
+## 2026-07-07 - Kie Audio Voice Rejection Was Reported As Missing Task ID
+
+### Problem
+
+Audio generation failed with:
+
+```text
+Kie audio API response did not include a taskId: {"code":500,"msg":"This voice is not within the range of allowed options","data":null}
+```
+
+### Cause
+
+Kie returned HTTP 200 with an application-level error body (`code: 500`) when the submitted voice was outside the model's allowed values. The adapter only checked HTTP status and then tried to extract `taskId`, so provider validation errors were misreported as missing task ids. Kie documentation shows `elevenlabs/text-to-speech-multilingual-v2` accepts voice names such as `Rachel`, while `elevenlabs/text-to-dialogue-v3` uses voice IDs.
+
+### Fix
+
+- Added Kie create-task response validation in `server/utils/kie.ts`; non-200 Kie body codes now throw provider errors before task id extraction.
+- Kept OpenAI-style UI voice aliases mapped to Kie-compatible voice names for multilingual TTS.
+- Added model-aware voice normalization for `elevenlabs/text-to-dialogue-v3` so dialogue mode uses Kie voice IDs.
+
+### QA Check
+
+- Run `npx vue-tsc --noEmit`.
+- Run `npm run build`.
+- Ran fake Kie audio server returning `{ code: 500, msg: "This voice is not within the range of allowed options" }`.
+- Verified adapter reports `Kie audio API error (500): This voice is not within the range of allowed options`.
+- Verified UI voice `alloy` maps to `Rachel` for multilingual TTS and Indonesian script still sends `language_code: "id"`.
+
+### Security Check
+
+- No provider credentials or Authorization headers are logged.
+- Error handling only surfaces provider message/code, not request secrets.
+- Voice normalization is static mapping; no new user-controlled SQL, filesystem path, or network target was introduced.
+
 ## 2026-07-07 - Audio Script Was Biased Toward English
 
 ### Problem

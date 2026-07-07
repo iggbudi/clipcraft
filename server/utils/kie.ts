@@ -70,6 +70,7 @@ export async function submitKieImageJob(params: KieImageParams): Promise<KieTask
   }
 
   const data = await response.json() as any
+  assertKieCreateTaskSuccess(data, 'Kie image')
   const taskId = extractKieTaskId(data)
 
   if (!taskId) {
@@ -152,6 +153,12 @@ function extractKieTaskId(response: any): string {
   )
 }
 
+function assertKieCreateTaskSuccess(response: any, label: string) {
+  if (response?.code && response.code !== 200) {
+    throw new Error(`${label} API error (${response.code}): ${response.msg || JSON.stringify(response)}`)
+  }
+}
+
 function normalizeKieImageModel(model: string, hasReferenceImages: boolean): string {
   if (hasReferenceImages && model.includes('text-to-image')) {
     return model.replace('text-to-image', 'image-to-image')
@@ -182,7 +189,20 @@ function normalizeKieAudioModel(model: string): string {
   return trimmed
 }
 
-function normalizeKieVoice(voice?: string): string {
+function normalizeKieVoice(voice: string | undefined, model: string): string {
+  if (model.includes('text-to-dialogue')) {
+    const dialogueVoiceMap: Record<string, string> = {
+      alloy: 'EkK5I93UQWFDigLMpZcX',
+      echo: 'Z3R5wn05IrDiVCyEkUrK',
+      fable: 'NNl6r8mD7vthiJatiJt1',
+      onyx: 'EkK5I93UQWFDigLMpZcX',
+      nova: 'Z3R5wn05IrDiVCyEkUrK',
+      shimmer: 'NNl6r8mD7vthiJatiJt1',
+    }
+
+    return dialogueVoiceMap[voice || ''] || voice || 'EkK5I93UQWFDigLMpZcX'
+  }
+
   const voiceMap: Record<string, string> = {
     alloy: 'Rachel',
     echo: 'Adam',
@@ -300,7 +320,7 @@ export async function submitKieAudioJob(params: KieAudioParams): Promise<KieTask
 
   const url = `${config.kieBaseUrl.replace(/\/$/, '')}/api/v1/jobs/createTask`
 
-  const voice = normalizeKieVoice(params.voice)
+  const voice = normalizeKieVoice(params.voice, model)
   const languageCode = detectKieLanguageCode(params.script)
   const body: any = {
     model,
@@ -343,6 +363,7 @@ export async function submitKieAudioJob(params: KieAudioParams): Promise<KieTask
   }
 
   const data = await response.json() as any
+  assertKieCreateTaskSuccess(data, 'Kie audio')
 
   const taskId = extractKieTaskId(data)
 
@@ -410,6 +431,7 @@ export async function submitKieVideoJob(params: KieVideoParams): Promise<KieTask
   }
 
   const data = await response.json() as any
+  assertKieCreateTaskSuccess(data, 'Kie video')
 
   return {
     taskId: data.id || data.task_id || '',
