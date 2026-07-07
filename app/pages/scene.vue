@@ -378,6 +378,10 @@ async function generateScene() {
       },
     })
 
+    if (!result?.jobId) {
+      throw new Error('Scene generate endpoint did not return a jobId')
+    }
+
     // Poll for completion
     await pollJob(result.jobId)
     await fetchScenes()

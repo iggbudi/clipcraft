@@ -25,6 +25,11 @@ const PROMPTS = [
     file: 'prompts/scene-generator.md',
   },
   {
+    key: 'storyboard_prompt_v1',
+    title: 'Storyboard Prompt - Shot Sheet',
+    file: 'prompts/storyboard-prompt.md',
+  },
+  {
     key: 'audio_script_v1',
     title: 'Audio Script — ElevenLabs v3 Style',
     file: 'prompts/audio-script.md',

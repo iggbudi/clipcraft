@@ -76,6 +76,7 @@ export async function callPromptLlm(params: CallPromptLlmParams): Promise<Prompt
     model,
     messages: params.messages,
     temperature,
+    stream: false,
   }
 
   // Add reasoning effort if configured
@@ -105,7 +106,7 @@ export async function callPromptLlm(params: CallPromptLlmParams): Promise<Prompt
     throw new Error(`Prompt LLM API error (${response.status}): ${errorText}`)
   }
 
-  const data = await response.json() as any
+  const data = parsePromptLlmResponse(await response.text(), model)
 
   // Extract response text
   const text = data.choices?.[0]?.message?.content || ''
@@ -120,6 +121,59 @@ export async function callPromptLlm(params: CallPromptLlmParams): Promise<Prompt
       completionTokens: usage.completion_tokens,
       totalTokens: usage.total_tokens,
     } : undefined,
+  }
+}
+
+function parsePromptLlmResponse(raw: string, fallbackModel: string): any {
+  const trimmed = raw.trim()
+
+  if (!trimmed) {
+    throw new Error('Prompt LLM API returned an empty response')
+  }
+
+  if (!trimmed.startsWith('data:')) {
+    return JSON.parse(trimmed)
+  }
+
+  let content = ''
+  let model = fallbackModel
+  let usage: any
+
+  for (const line of trimmed.split(/\r?\n/)) {
+    const value = line.trim()
+
+    if (!value.startsWith('data:')) continue
+
+    const payload = value.slice(5).trim()
+    if (!payload || payload === '[DONE]') continue
+
+    const chunk = JSON.parse(payload)
+    model = chunk.model || model
+    usage = chunk.usage || usage
+
+    for (const choice of chunk.choices || []) {
+      const deltaContent = choice.delta?.content
+      const messageContent = choice.message?.content
+
+      if (typeof deltaContent === 'string') content += deltaContent
+      if (typeof messageContent === 'string') content += messageContent
+    }
+  }
+
+  if (!content) {
+    throw new Error('Prompt LLM streaming response did not include message content')
+  }
+
+  return {
+    model,
+    usage,
+    choices: [
+      {
+        message: {
+          content,
+        },
+      },
+    ],
   }
 }
 

@@ -1,5 +1,15 @@
 import { z } from 'zod'
 
+const envBoolean = z.preprocess((value) => {
+  if (typeof value !== 'string') return value
+
+  const normalized = value.trim().toLowerCase()
+  if (['true', '1', 'yes', 'on'].includes(normalized)) return true
+  if (['false', '0', 'no', 'off', ''].includes(normalized)) return false
+
+  return value
+}, z.boolean())
+
 const envSchema = z.object({
   // Database
   databaseUrl: z.string().default('file:./data/clipcraft.db'),
@@ -39,7 +49,7 @@ const envSchema = z.object({
   pollConcurrency: z.coerce.number().default(2),
 
   // Dry Run
-  dryRun: z.coerce.boolean().default(false),
+  dryRun: envBoolean.default(false),
 })
 
 export type Config = z.infer<typeof envSchema>

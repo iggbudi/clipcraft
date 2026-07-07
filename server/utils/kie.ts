@@ -1,4 +1,4 @@
-import { getConfig } from './config'
+import { getConfig, isDryRun } from './config'
 import { generatePlaceholderImage, generatePlaceholderAudio, generatePlaceholderVideo } from './dry-run'
 
 export interface KieImageParams {
@@ -34,23 +34,25 @@ export async function submitKieImageJob(params: KieImageParams): Promise<KieTask
     throw new Error('KIE_API_KEY is not configured')
   }
 
-  const model = params.model || config.kieImageModel
+  const hasReferenceImages = !!params.images?.length
+  const model = normalizeKieImageModel(params.model || config.kieImageModel, hasReferenceImages)
   if (!model) {
     throw new Error('No model specified and KIE_IMAGE_MODEL is not configured')
   }
 
-  const url = `${config.kieBaseUrl.replace(/\/$/, '')}/v1/images/generations`
+  const url = `${config.kieBaseUrl.replace(/\/$/, '')}/api/v1/jobs/createTask`
 
   const body: any = {
     model,
-    prompt: params.prompt,
-    n: 1,
-    size: '1024x1024',
+    input: {
+      prompt: params.prompt,
+      aspect_ratio: 'auto',
+    },
   }
 
   // Add reference images if provided
-  if (params.images && params.images.length > 0) {
-    body.image = params.images
+  if (hasReferenceImages) {
+    body.input.input_urls = params.images
   }
 
   const response = await fetch(url, {
@@ -68,9 +70,14 @@ export async function submitKieImageJob(params: KieImageParams): Promise<KieTask
   }
 
   const data = await response.json() as any
+  const taskId = extractKieTaskId(data)
+
+  if (!taskId) {
+    throw new Error(`Kie image API response did not include a taskId: ${JSON.stringify(data)}`)
+  }
 
   return {
-    taskId: data.id || data.task_id || '',
+    taskId,
     provider: 'kie',
   }
 }
@@ -94,7 +101,7 @@ export async function getKieTask(taskId: string): Promise<KieTaskStatus> {
     throw new Error('KIE_API_KEY is not configured')
   }
 
-  const url = `${config.kieBaseUrl.replace(/\/$/, '')}/v1/images/generations/${taskId}`
+  const url = `${config.kieBaseUrl.replace(/\/$/, '')}/api/v1/jobs/recordInfo?taskId=${encodeURIComponent(taskId)}`
 
   const response = await fetch(url, {
     method: 'GET',
@@ -109,25 +116,123 @@ export async function getKieTask(taskId: string): Promise<KieTaskStatus> {
   }
 
   const data = await response.json() as any
+  const record = data.data || data
 
   // Normalize status
   let status: KieTaskStatus['status'] = 'pending'
-  if (data.status === 'succeeded' || data.status === 'completed') {
+  const providerStatus = String(record.state || record.status || '').toLowerCase()
+
+  if (providerStatus === 'success' || providerStatus === 'succeeded' || providerStatus === 'completed') {
     status = 'completed'
-  } else if (data.status === 'failed' || data.status === 'error') {
+  } else if (providerStatus === 'fail' || providerStatus === 'failed' || providerStatus === 'error') {
     status = 'failed'
-  } else if (data.status === 'processing' || data.status === 'in_progress') {
+  } else if (providerStatus === 'generating' || providerStatus === 'processing' || providerStatus === 'in_progress') {
     status = 'processing'
   }
 
   // Extract output URL
-  const outputUrl = data.output?.[0] || data.data?.[0]?.url || data.url || undefined
+  const outputUrl = extractKieOutputUrl(record)
 
   return {
     status,
     outputUrl,
-    error: data.error || undefined,
-    progress: data.progress || undefined,
+    error: formatKieTaskError(taskId, record, data),
+    progress: record.progress || undefined,
+  }
+}
+
+function extractKieTaskId(response: any): string {
+  return String(
+    response?.data?.taskId ||
+    response?.data?.task_id ||
+    response?.taskId ||
+    response?.task_id ||
+    response?.id ||
+    '',
+  )
+}
+
+function normalizeKieImageModel(model: string, hasReferenceImages: boolean): string {
+  if (hasReferenceImages && model.includes('text-to-image')) {
+    return model.replace('text-to-image', 'image-to-image')
+  }
+
+  if (!hasReferenceImages && model.includes('image-to-image')) {
+    return model.replace('image-to-image', 'text-to-image')
+  }
+
+  return model
+}
+
+function normalizeKieAudioModel(model: string): string {
+  const trimmed = model.trim()
+
+  if (!trimmed || trimmed === 'elevenlabs-v3') {
+    return 'elevenlabs/text-to-speech-multilingual-v2'
+  }
+
+  if (trimmed === 'elevenlabs-v2') {
+    return 'elevenlabs/text-to-speech-multilingual-v2'
+  }
+
+  if (trimmed === 'elevenlabs-dialogue-v3') {
+    return 'elevenlabs/text-to-dialogue-v3'
+  }
+
+  return trimmed
+}
+
+function normalizeKieVoice(voice?: string): string {
+  const voiceMap: Record<string, string> = {
+    alloy: 'Rachel',
+    echo: 'Adam',
+    fable: 'Antoni',
+    onyx: 'Arnold',
+    nova: 'Bella',
+    shimmer: 'Elli',
+  }
+
+  return voiceMap[voice || ''] || voice || 'Rachel'
+}
+
+function formatKieTaskError(taskId: string, record: any, response: any): string | undefined {
+  const failMessage = record?.failMsg || record?.error
+  const failCode = record?.failCode
+
+  if (failMessage) {
+    return `taskId=${taskId}${failCode ? ` failCode=${failCode}` : ''} ${failMessage}`
+  }
+
+  if (response?.code && response.code !== 200) {
+    return `taskId=${taskId} code=${response.code} ${response.msg || 'Kie task query failed'}`
+  }
+
+  return undefined
+}
+
+function extractKieOutputUrl(record: any): string | undefined {
+  const directUrl =
+    record?.output?.[0] ||
+    record?.data?.[0]?.url ||
+    record?.url ||
+    undefined
+
+  if (directUrl) return directUrl
+
+  const resultJson = record?.resultJson
+  if (!resultJson) return undefined
+
+  try {
+    const parsed = typeof resultJson === 'string' ? JSON.parse(resultJson) : resultJson
+    return (
+      parsed.resultUrls?.[0] ||
+      parsed.result_urls?.[0] ||
+      parsed.urls?.[0] ||
+      parsed.url ||
+      undefined
+    )
+  } catch {
+    return undefined
   }
 }
 
@@ -161,18 +266,38 @@ export async function submitKieAudioJob(params: KieAudioParams): Promise<KieTask
     throw new Error('KIE_API_KEY is not configured')
   }
 
-  const model = params.model || config.kieAudioModel
+  const model = normalizeKieAudioModel(params.model || config.kieAudioModel)
   if (!model) {
     throw new Error('No model specified and KIE_AUDIO_MODEL is not configured')
   }
 
-  const url = `${config.kieBaseUrl.replace(/\/$/, '')}/v1/audio/speech`
+  const url = `${config.kieBaseUrl.replace(/\/$/, '')}/api/v1/jobs/createTask`
 
+  const voice = normalizeKieVoice(params.voice)
   const body: any = {
     model,
-    input: params.script,
-    voice: params.voice || 'alloy',
-    response_format: 'mp3',
+    input: model.includes('text-to-dialogue')
+      ? {
+          dialogue: [
+            {
+              text: params.script,
+              voice,
+            },
+          ],
+          stability: 0.5,
+        }
+      : {
+          text: params.script,
+          voice,
+          stability: 0.5,
+          similarity_boost: 0.75,
+          style: 0,
+          speed: 1,
+          timestamps: false,
+          previous_text: '',
+          next_text: '',
+          language_code: '',
+        },
   }
 
   const response = await fetch(url, {
@@ -191,8 +316,14 @@ export async function submitKieAudioJob(params: KieAudioParams): Promise<KieTask
 
   const data = await response.json() as any
 
+  const taskId = extractKieTaskId(data)
+
+  if (!taskId) {
+    throw new Error(`Kie audio API response did not include a taskId: ${JSON.stringify(data)}`)
+  }
+
   return {
-    taskId: data.id || data.task_id || '',
+    taskId,
     provider: 'kie',
   }
 }

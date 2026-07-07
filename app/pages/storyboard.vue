@@ -134,6 +134,23 @@ async function fetchLatestPrompt() {
   }
 }
 
+async function fetchLatestImage() {
+  if (!projectId.value) return
+  try {
+    const assets = await $fetch<any[]>(`/api/assets?projectId=${projectId.value}&type=generated`)
+    const storyboardImage = assets.find(asset => {
+      const metadata = safeJsonParse(asset.metadata, {})
+      return metadata.imageType === 'storyboard'
+    })
+
+    if (storyboardImage) {
+      latestImage.value = storyboardImage
+    }
+  } catch (e) {
+    console.error('Failed to fetch storyboard image:', e)
+  }
+}
+
 async function generateStoryboardPrompt() {
   if (!selectedScene.value) return
 
@@ -173,12 +190,13 @@ async function generateStoryboardImage() {
     })
 
     // Poll for completion
-    await pollJob(result.jobId)
+    const job = await pollJob(result.jobId)
 
     // Fetch the generated image
-    const job = await $fetch<any>(`/api/jobs/${result.jobId}`)
     if (job.result_asset_id) {
       latestImage.value = await $fetch<any>(`/api/assets/${job.result_asset_id}`)
+    } else {
+      await fetchLatestImage()
     }
   } catch (e: any) {
     alert('Failed to generate image: ' + e.message)
@@ -195,7 +213,7 @@ async function pollJob(jobId: string) {
     const job = await $fetch<any>(`/api/jobs/${jobId}`)
 
     if (job.status === 'completed' || job.status === 'needs_review') {
-      return
+      return job
     }
 
     if (job.status === 'failed') {
@@ -203,6 +221,15 @@ async function pollJob(jobId: string) {
     }
   }
   throw new Error('Job timeout')
+}
+
+function safeJsonParse(value: string | null, fallback: any) {
+  if (!value) return fallback
+  try {
+    return JSON.parse(value)
+  } catch {
+    return fallback
+  }
 }
 
 async function approve() {
@@ -237,6 +264,7 @@ onMounted(() => {
   projectId.value = localStorage.getItem('clipcraft_selected_project') || ''
   fetchScenes()
   fetchLatestPrompt()
+  fetchLatestImage()
 })
 </script>
 

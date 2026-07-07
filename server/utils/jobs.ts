@@ -65,9 +65,19 @@ export async function getJobs(projectId?: string, status?: JobKind) {
 }
 
 export async function updateJobStatus(id: string, status: JobStatus, metadata?: Record<string, any>) {
+  const assetId = metadata?.assetId ? String(metadata.assetId) : null
+
+  if (assetId) {
+    await query(
+      `UPDATE jobs SET status = ?, metadata = ?, result_asset_id = ?, updated_at = datetime('now') WHERE id = ?`,
+      [status, JSON.stringify(metadata), assetId, id],
+    )
+    return
+  }
+
   await query(
     `UPDATE jobs SET status = ?, metadata = ?, updated_at = datetime('now') WHERE id = ?`,
-    [status, metadata ? JSON.stringify(metadata) : null, id]
+    [status, metadata ? JSON.stringify(metadata) : null, id],
   )
 }
 
