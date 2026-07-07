@@ -10,6 +10,124 @@
       </NuxtLink>
     </section>
 
+    <!-- Tutorial -->
+    <section class="section tutorial">
+      <div class="tutorial-header">
+        <h2>📖 Tutorial — Alur Pembuatan Video Iklan</h2>
+        <button class="toggle-btn" @click="showTutorial = !showTutorial">
+          {{ showTutorial ? 'Tutup' : 'Buka Tutorial' }}
+        </button>
+      </div>
+
+      <div v-if="showTutorial" class="tutorial-content">
+        <p class="tutorial-intro">
+          ClipCraft membuat video iklan pendek dari referensi foto aktor, produk, dan tempat.
+          Ikuti langkah-langkah berikut secara berurutan:
+        </p>
+
+        <div class="pipeline">
+          <!-- Step 1 -->
+          <div class="pipeline-step">
+            <div class="step-number">1</div>
+            <div class="step-body">
+              <h3>Buat Project</h3>
+              <p>Buat project baru dan isi brief: nama produk, durasi video, target audience, tone, dan offer.</p>
+              <NuxtLink to="/projects/new" class="step-link">→ Buat Project</NuxtLink>
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="pipeline-step">
+            <div class="step-number">2</div>
+            <div class="step-body">
+              <h3>Upload Referensi</h3>
+              <p>Upload 3 foto referensi:</p>
+              <ul>
+                <li><strong>Aktor</strong> — foto orang yang akan jadi karakter di video</li>
+                <li><strong>Produk</strong> — foto produk yang akan diiklankan</li>
+                <li><strong>Tempat</strong> — foto lokasi/background untuk scene</li>
+              </ul>
+              <NuxtLink to="/library" class="step-link">→ Upload di Library</NuxtLink>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="pipeline-step">
+            <div class="step-number">3</div>
+            <div class="step-body">
+              <h3>Generate Sheet (Karakter, Produk, Lingkungan)</h3>
+              <p>Untuk setiap referensi, lakukan 2 langkah:</p>
+              <ol>
+                <li><strong>Buat Prompt</strong> — AI membuat prompt deskripsi dari foto referensi</li>
+                <li><strong>Generate Image</strong> — AI membuat gambar sheet dari prompt tersebut</li>
+              </ol>
+              <p class="note">⚠️ Setiap hasil harus di-<strong>approve</strong> sebelum lanjut ke step berikutnya.</p>
+              <div class="step-links">
+                <NuxtLink to="/character" class="step-link">→ Karakter</NuxtLink>
+                <NuxtLink to="/product" class="step-link">→ Produk</NuxtLink>
+                <NuxtLink to="/environment" class="step-link">→ Lingkungan</NuxtLink>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="pipeline-step">
+            <div class="step-number">4</div>
+            <div class="step-body">
+              <h3>Brainstorm Scene</h3>
+              <p>AI akan membuat konsep scene: hook, timeline, dialog, dan ending. Pilih scene terbaik atau edit sesuai keinginan.</p>
+              <NuxtLink to="/scene" class="step-link">→ Scene</NuxtLink>
+            </div>
+          </div>
+
+          <!-- Step 5 -->
+          <div class="pipeline-step">
+            <div class="step-number">5</div>
+            <div class="step-body">
+              <h3>Generate Storyboard</h3>
+              <p>Buat prompt storyboard dari scene yang dipilih, lalu generate gambar storyboard.</p>
+              <NuxtLink to="/storyboard" class="step-link">→ Storyboard</NuxtLink>
+            </div>
+          </div>
+
+          <!-- Step 6 -->
+          <div class="pipeline-step">
+            <div class="step-number">6</div>
+            <div class="step-body">
+              <h3>Generate Audio</h3>
+              <p>3 langkah audio:</p>
+              <ol>
+                <li><strong>Audio Script</strong> — AI membuat script narasi dengan tag performa</li>
+                <li><strong>Raw Audio</strong> — Generate audio dari script</li>
+                <li><strong>Fitted Audio</strong> — Sesuaikan durasi audio agar pas dengan video</li>
+              </ol>
+              <NuxtLink to="/audio" class="step-link">→ Audio</NuxtLink>
+            </div>
+          </div>
+
+          <!-- Step 7 -->
+          <div class="pipeline-step">
+            <div class="step-number">7</div>
+            <div class="step-body">
+              <h3>Generate Video Final</h3>
+              <p>Buat prompt video (Seedance 2), lalu submit job video. Video akan di-generate dengan referensi aktor, produk, tempat, dan audio yang sudah di-approve.</p>
+              <NuxtLink to="/video" class="step-link">→ Video</NuxtLink>
+            </div>
+          </div>
+        </div>
+
+        <div class="tutorial-footer">
+          <h3>💡 Tips Penting</h3>
+          <ul>
+            <li>Setiap step punya <strong>review gate</strong> — approve dulu sebelum lanjut</li>
+            <li>Semua job bisa di-<strong>retry</strong> kalau gagal</li>
+            <li>Cek <NuxtLink to="/queue">Queue</NuxtLink> untuk monitor status semua job</li>
+            <li>Cek <NuxtLink to="/settings">Settings</NuxtLink> untuk konfigurasi provider dan dry run mode</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
     <!-- Provider Health -->
     <section class="section">
       <h2>Provider Health</h2>
@@ -123,6 +241,7 @@ const health = ref<any>(null)
 const projects = ref<any[]>([])
 const jobs = ref<any[]>([])
 const recentAssets = ref<any[]>([])
+const showTutorial = ref(false)
 
 const queueStats = computed(() => {
   const stats = { queued: 0, running: 0, completed: 0, failed: 0, needsReview: 0 }
@@ -406,5 +525,151 @@ onMounted(() => {
   text-align: center;
   padding: 1rem;
   color: #888;
+}
+
+/* Tutorial */
+.tutorial-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tutorial-header h2 {
+  margin: 0;
+}
+
+.toggle-btn {
+  background: #1976d2;
+  color: #fff;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+.toggle-btn:hover {
+  background: #1565c0;
+}
+
+.tutorial-content {
+  margin-top: 1rem;
+}
+
+.tutorial-intro {
+  color: #555;
+  margin-bottom: 1.5rem;
+  line-height: 1.6;
+}
+
+.pipeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.pipeline-step {
+  display: flex;
+  gap: 1rem;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid #eee;
+}
+
+.pipeline-step:last-child {
+  border-bottom: none;
+}
+
+.step-number {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  background: #1976d2;
+  color: #fff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.step-body h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  color: #222;
+}
+
+.step-body p {
+  margin: 0 0 0.5rem;
+  color: #555;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.step-body ul,
+.step-body ol {
+  margin: 0 0 0.5rem;
+  padding-left: 1.25rem;
+  color: #555;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.step-body li {
+  margin-bottom: 0.25rem;
+}
+
+.note {
+  background: #fff8e1;
+  border-left: 3px solid #ffc107;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0 4px 4px 0;
+  font-size: 0.8125rem !important;
+}
+
+.step-links {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.step-link {
+  color: #1976d2;
+  text-decoration: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.step-link:hover {
+  text-decoration: underline;
+}
+
+.tutorial-footer {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  background: #f5f5f5;
+  border-radius: 6px;
+}
+
+.tutorial-footer h3 {
+  margin: 0 0 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.tutorial-footer ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+  color: #555;
+  line-height: 1.7;
+}
+
+.tutorial-footer a {
+  color: #1976d2;
+  text-decoration: none;
+}
+
+.tutorial-footer a:hover {
+  text-decoration: underline;
 }
 </style>

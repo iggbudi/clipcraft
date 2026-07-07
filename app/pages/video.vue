@@ -121,9 +121,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
 
-const route = useRoute()
-const projectId = ref(route.query.projectId as string || '')
-
+const projectId = ref('')
 const scenes = ref<any[]>([])
 const selectedSceneId = ref('')
 const selectedScene = ref<any>(null)
@@ -288,6 +286,7 @@ async function reject() {
 }
 
 onMounted(() => {
+  projectId.value = localStorage.getItem('clipcraft_selected_project') || ''
   fetchScenes()
   fetchLatestVideoPrompt()
   fetchFittedAudio()

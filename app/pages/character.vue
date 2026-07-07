@@ -1,7 +1,7 @@
 <template>
   <div class="character-page">
-    <h1>Character Studio</h1>
-    <p>Actor reference upload and character sheet generation.</p>
+    <h1>🎭 Character Studio</h1>
+    <p class="subtitle">Upload foto aktor dan generate karakter sheet untuk video iklan.</p>
 
     <ReferenceStudio
       v-if="projectId"
@@ -10,18 +10,22 @@
     />
 
     <div v-else class="no-project">
-      <p>Select a project first to use Character Studio</p>
+      <div class="no-project-icon">🎭</div>
+      <h3>Belum ada project yang dipilih</h3>
+      <p>Pilih project di sidebar atau buat project baru untuk mulai.</p>
+      <div class="no-project-actions">
+        <NuxtLink to="/projects/new" class="btn-primary">+ Buat Project Baru</NuxtLink>
+        <NuxtLink to="/projects" class="btn-secondary">Lihat Semua Project</NuxtLink>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+const projectId = ref('')
 
-const route = useRoute()
-const projectId = computed(() => {
-  // Get project ID from query or from selected project
-  return route.query.projectId as string || ''
+onMounted(() => {
+  projectId.value = localStorage.getItem('clipcraft_selected_project') || ''
 })
 </script>
 
@@ -30,9 +34,64 @@ const projectId = computed(() => {
   max-width: 1200px;
 }
 
+.subtitle {
+  color: #666;
+  margin-bottom: 1.5rem;
+}
+
 .no-project {
   text-align: center;
-  padding: 3rem;
-  color: #888;
+  padding: 4rem 2rem;
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+}
+
+.no-project-icon {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+}
+
+.no-project h3 {
+  margin: 0 0 0.5rem;
+  color: #333;
+}
+
+.no-project p {
+  margin: 0 0 1.5rem;
+  color: #666;
+}
+
+.no-project-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.btn-primary {
+  background: #1976d2;
+  color: #fff;
+  padding: 0.625rem 1.25rem;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+
+.btn-primary:hover {
+  background: #1565c0;
+}
+
+.btn-secondary {
+  background: #f5f5f5;
+  color: #333;
+  border: 1px solid #ddd;
+  padding: 0.625rem 1.25rem;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+
+.btn-secondary:hover {
+  background: #eee;
 }
 </style>

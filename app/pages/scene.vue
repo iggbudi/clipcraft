@@ -1,7 +1,7 @@
 <template>
   <div class="scene-page">
-    <h1>Scene Studio</h1>
-    <p>Scene brainstorming and selection.</p>
+    <h1>🎬 Scene Studio</h1>
+    <p class="subtitle">Brainstorm dan pilih konsep scene untuk video iklan.</p>
 
     <!-- Scene Generation Form -->
     <section class="section">
@@ -102,6 +102,194 @@
       </div>
     </section>
 
+    <!-- Tutorial Section -->
+    <section class="section tutorial-section">
+      <div class="tutorial-header">
+        <h2>📖 Tutorial — Contoh: Scene Iklan Serum Vitamin C GlowUp</h2>
+        <button class="toggle-btn" @click="showTutorial = !showTutorial">
+          {{ showTutorial ? 'Tutup' : 'Buka Tutorial' }}
+        </button>
+      </div>
+
+      <div v-if="showTutorial" class="tutorial-content">
+        <!-- Step 1: Isi Form -->
+        <div class="tutorial-step">
+          <div class="step-header">
+            <span class="step-num">1</span>
+            <h3>Isi Form Generate Scene</h3>
+          </div>
+          <div class="step-body">
+            <p>Form di atas digunakan untuk memberikan konteks kepada AI tentang iklan yang ingin dibuat. Isi dengan detail yang jelas:</p>
+            
+            <div class="example-grid">
+              <div class="example-item">
+                <div class="example-label">Brief</div>
+                <div class="example-value">
+                  "Serum Vitamin C 15% untuk mencerahkan kulit kusam. Target wanita Indonesia usia 25-35 tahun. Video harus menunjukkan transformasi before-after penggunaan 7 hari."
+                </div>
+              </div>
+
+              <div class="example-item">
+                <div class="example-label">Target Audience</div>
+                <div class="example-value">
+                  "Wanita 25-35 tahun, urban, peduli skincare, suka belanja online di Shopee/Tokopedia"
+                </div>
+              </div>
+
+              <div class="example-item">
+                <div class="example-label">Offer / CTA</div>
+                <div class="example-value">
+                  "Beli 1 Gratis 1, hanya minggu ini! Klik link di bio."
+                </div>
+              </div>
+
+              <div class="example-item">
+                <div class="example-label">Durasi</div>
+                <div class="example-value">
+                  15 detik (ideal untuk Reels/TikTok)
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Hasil Generate -->
+        <div class="tutorial-step">
+          <div class="step-header">
+            <span class="step-num">2</span>
+            <h3>Hasil Generate Scene</h3>
+          </div>
+          <div class="step-body">
+            <p>Setelah klik "Generate Scene", AI akan membuat beberapa komponen scene:</p>
+
+            <div class="example-output">
+              <div class="output-item">
+                <h4>🎯 Concept</h4>
+                <p>Konsep utama iklan. Contoh:</p>
+                <div class="code-block">
+                  "UGC-style video seorang wanita sedang melakukan skincare routine di meja rias, menunjukkan perubahan kulit selama 7 hari menggunakan GlowUp Vitamin C Serum."
+                </div>
+              </div>
+
+              <div class="output-item">
+                <h4>🎣 Hook Options</h4>
+                <p>Pembuka video yang menarik perhatian (1-3 detik pertama). Contoh:</p>
+                <ul>
+                  <li>"Kulit kusam bikin nggak PD? Aku punya solusinya!"</li>
+                  <li>"7 hari pakai ini, teman-teman pada tanya skincare apa"</li>
+                  <li>"Before-after yang bikin shock!"</li>
+                </ul>
+              </div>
+
+              <div class="output-item">
+                <h4>⏱️ Timeline</h4>
+                <p>Pembagian waktu dalam video. Contoh untuk 15 detik:</p>
+                <div class="timeline-example">
+                  <div class="timeline-beat">
+                    <span class="beat-time">0-3s</span>
+                    <span class="beat-desc">Hook — close-up wajah dengan ekspresi kusam/lelah</span>
+                  </div>
+                  <div class="timeline-beat">
+                    <span class="beat-time">3-7s</span>
+                    <span class="beat-desc">Aplikasi serum — teteskan ke tangan, aplikasi ke wajah</span>
+                  </div>
+                  <div class="timeline-beat">
+                    <span class="beat-time">7-12s</span>
+                    <span class="beat-desc">Hasil — wajah glowing, senyum percaya diri</span>
+                  </div>
+                  <div class="timeline-beat">
+                    <span class="beat-time">12-15s</span>
+                    <span class="beat-desc">CTA — tampilkan produk + promo "Beli 1 Gratis 1"</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="output-item">
+                <h4>💬 Dialogue</h4>
+                <p>Narasi yang akan diucapkan. Contoh:</p>
+                <div class="code-block">
+                  "Aku dulu punya masalah kulit kusam yang bikin nggak PD. Tapi setelah pakai GlowUp Vitamin C Serum selama 7 hari, kulitku berubah banget! Sekarang glowing dan sehat. Mau coba?"
+                </div>
+              </div>
+
+              <div class="output-item">
+                <h4>🎬 Ending</h4>
+                <p>Penutup video dengan CTA. Contoh:</p>
+                <div class="code-block">
+                  "GlowUp Vitamin C Serum — Beli 1 Gratis 1, hanya minggu ini! Klik link di bio sekarang!"
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Pilih Scene -->
+        <div class="tutorial-step">
+          <div class="step-header">
+            <span class="step-num">3</span>
+            <h3>Pilih Scene Terbaik</h3>
+          </div>
+          <div class="step-body">
+            <p>Setelah generate, Anda bisa:</p>
+            <ul>
+              <li><strong>Pilih scene</strong> — klik radio button untuk memilih scene yang paling cocok</li>
+              <li><strong>Edit scene</strong> — klik tombol "Edit" untuk mengubah konsep, dialog, atau ending</li>
+              <li><strong>Generate ulang</strong> — generate lagi dengan brief yang berbeda jika hasil belum cocok</li>
+            </ul>
+            <div class="tip-box">
+              <strong>💡 Tips:</strong> Pilih hook yang paling "relate" dengan target audience. Untuk skincare, gunakan hook yang menyentuh masalah (kulit kusam, nggak PD) lalu tawarkan solusi.
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4: Next Step -->
+        <div class="tutorial-step">
+          <div class="step-header">
+            <span class="step-num">4</span>
+            <h3>Lanjut ke Storyboard</h3>
+          </div>
+          <div class="step-body">
+            <p>Setelah scene dipilih dan di-approve, langkah selanjutnya:</p>
+            <div class="next-step-link">
+              <NuxtLink to="/storyboard" class="workflow-link">
+                <span class="wf-icon">🖼️</span>
+                <div>
+                  <strong>Storyboard Studio</strong>
+                  <span class="wf-desc">Generate prompt storyboard dari scene → Generate gambar storyboard</span>
+                </div>
+              </NuxtLink>
+            </div>
+            <div class="tip-box">
+              <strong>💡 Ingat:</strong> Scene harus dipilih (SELECTED) dulu sebelum bisa digenerate di Storyboard Studio.
+            </div>
+          </div>
+        </div>
+
+        <!-- Summary -->
+        <div class="tutorial-summary">
+          <h4>📋 Ringkasan</h4>
+          <div class="summary-items">
+            <div class="summary-item">
+              <span class="summary-icon">1️⃣</span>
+              <span>Isi form dengan brief, audience, offer, durasi</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-icon">2️⃣</span>
+              <span>Klik "Generate Scene" dan tunggu hasilnya</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-icon">3️⃣</span>
+              <span>Pilih scene terbaik atau edit sesuai keinginan</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-icon">4️⃣</span>
+              <span>Lanjut ke Storyboard Studio untuk generate gambar</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Edit Modal -->
     <div v-if="editingScene" class="modal-overlay" @click.self="editingScene = null">
       <div class="modal">
@@ -134,13 +322,18 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 
-const route = useRoute()
-const projectId = ref(route.query.projectId as string || '')
+const projectId = ref('')
+
+onMounted(() => {
+  projectId.value = localStorage.getItem('clipcraft_selected_project') || ''
+  fetchScenes()
+})
 
 const scenes = ref<any[]>([])
 const loading = ref(true)
 const generating = ref(false)
 const editingScene = ref<any>(null)
+const showTutorial = ref(false)
 
 const form = ref({
   brief: '',
@@ -247,7 +440,6 @@ async function saveScene() {
   }
 }
 
-onMounted(fetchScenes)
 </script>
 
 <style scoped>
@@ -445,5 +637,288 @@ onMounted(fetchScenes)
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 1.5rem;
+}
+
+/* Tutorial */
+.tutorial-section {
+  background: #fafafa;
+  border: 1px solid #e0e0e0;
+}
+
+.tutorial-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tutorial-header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.toggle-btn {
+  background: #1976d2;
+  color: #fff;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+.toggle-btn:hover {
+  background: #1565c0;
+}
+
+.tutorial-content {
+  margin-top: 1.5rem;
+}
+
+.tutorial-step {
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  margin-bottom: 1.25rem;
+  overflow: hidden;
+}
+
+.step-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  background: #f5f5f5;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.step-num {
+  width: 32px;
+  height: 32px;
+  background: #1976d2;
+  color: #fff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.875rem;
+  flex-shrink: 0;
+}
+
+.step-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #333;
+}
+
+.step-body {
+  padding: 1.25rem;
+}
+
+.step-body > p {
+  margin: 0 0 1rem;
+  color: #555;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.step-body ul {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+  color: #555;
+  line-height: 1.7;
+}
+
+/* Example Grid */
+.example-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.example-item {
+  padding: 0.75rem 1rem;
+  background: #f9f9f9;
+  border-radius: 6px;
+  border: 1px solid #eee;
+}
+
+.example-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: #888;
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+}
+
+.example-value {
+  font-size: 0.875rem;
+  color: #333;
+  line-height: 1.5;
+  font-style: italic;
+}
+
+/* Example Output */
+.example-output {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.output-item {
+  padding: 1rem;
+  background: #f9f9f9;
+  border-radius: 6px;
+  border: 1px solid #eee;
+}
+
+.output-item h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+  color: #333;
+}
+
+.output-item > p {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  color: #666;
+}
+
+.output-item ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+  color: #333;
+}
+
+.output-item li {
+  margin-bottom: 0.375rem;
+}
+
+.code-block {
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  color: #333;
+  line-height: 1.6;
+  font-style: italic;
+}
+
+/* Timeline Example */
+.timeline-example {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.timeline-beat {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #fff;
+  border-radius: 4px;
+  border: 1px solid #e0e0e0;
+}
+
+.timeline-beat .beat-time {
+  font-weight: 600;
+  font-size: 0.8125rem;
+  color: #1976d2;
+  min-width: 40px;
+}
+
+.timeline-beat .beat-desc {
+  font-size: 0.8125rem;
+  color: #555;
+}
+
+.tip-box {
+  background: #e3f2fd;
+  border-left: 3px solid #1976d2;
+  padding: 0.75rem 1rem;
+  border-radius: 0 6px 6px 0;
+  font-size: 0.8125rem;
+  color: #333;
+}
+
+.tip-box strong {
+  color: #1565c0;
+}
+
+/* Next Step Link */
+.next-step-link {
+  margin-bottom: 1rem;
+}
+
+.workflow-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  text-decoration: none;
+  color: inherit;
+  transition: all 0.2s;
+}
+
+.workflow-link:hover {
+  background: #e3f2fd;
+  border-color: #90caf9;
+}
+
+.wf-icon {
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.workflow-link strong {
+  display: block;
+  font-size: 0.875rem;
+  color: #333;
+}
+
+.wf-desc {
+  display: block;
+  font-size: 0.75rem;
+  color: #666;
+  margin-top: 0.125rem;
+}
+
+/* Summary */
+.tutorial-summary {
+  background: #e8f5e9;
+  border: 1px solid #81c784;
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.tutorial-summary h4 {
+  margin: 0 0 1rem;
+  font-size: 1rem;
+  color: #2e7d32;
+}
+
+.summary-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.summary-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+  color: #333;
+}
+
+.summary-icon {
+  font-size: 1rem;
 }
 </style>

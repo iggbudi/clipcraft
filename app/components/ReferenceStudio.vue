@@ -97,7 +97,13 @@ const generatingImage = ref(false)
 
 async function fetchReferences() {
   try {
-    const data = await $fetch<any[]>(`/api/assets?projectId=${props.projectId}&type=${props.type === 'character' ? 'actor' : props.type}`)
+    const typeMap: Record<string, string> = {
+      character: 'actor',
+      product: 'product',
+      environment: 'place',
+    }
+    const assetType = typeMap[props.type] || props.type
+    const data = await $fetch<any[]>(`/api/assets?projectId=${props.projectId}&type=${assetType}`)
     references.value = data
   } catch (e) {
     console.error('Failed to fetch references:', e)

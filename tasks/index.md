@@ -38,8 +38,9 @@ Reference Upload → Prompt Generation → Media Generation → Review → Next 
 | [Sprint 5](sprint-5-audio-pipeline.md) | Audio pipeline | 6 | ✅ Complete |
 | [Sprint 6](sprint-6-video-pipeline.md) | Video pipeline (Seedance 2) | 5 | ✅ Complete |
 | [Sprint 7](sprint-7-queue-dashboard.md) | Queue, dashboard & polish | 7 | ✅ Complete |
+| [Sprint 9](sprint-9-fix-placeholders.md) | Fix placeholder pages | 14 | ✅ Complete |
 
-**Total: 8 sprints, 51 tasks**
+**Total: 9 sprints, 65 tasks**
 
 ---
 

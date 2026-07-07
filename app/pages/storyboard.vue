@@ -98,9 +98,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 
-const route = useRoute()
-const projectId = ref(route.query.projectId as string || '')
-
+const projectId = ref('')
 const scenes = ref<any[]>([])
 const selectedScene = ref<any>(null)
 const latestPrompt = ref<any>(null)
@@ -236,6 +234,7 @@ async function reject() {
 }
 
 onMounted(() => {
+  projectId.value = localStorage.getItem('clipcraft_selected_project') || ''
   fetchScenes()
   fetchLatestPrompt()
 })
