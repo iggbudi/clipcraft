@@ -1,5 +1,41 @@
 # ClipCraft Engineering Notes
 
+## 2026-07-07 - Kie Audio Voice Needs Fallback Normalization
+
+### Problem
+
+Kie still returned:
+
+```text
+Kie audio API error (500): This voice is not within the range of allowed options
+```
+
+even after selecting Rachel/Alloy or Nova.
+
+### Cause
+
+The active Kie model/account may accept a different voice format than the static docs examples. Some responses reject voice IDs, while older examples show names such as `Rachel`. The app also needed to normalize direct user-facing values such as `rachel` in addition to internal UI aliases such as `alloy`.
+
+### Fix
+
+- Rewrote `server/utils/kie.ts` cleanly to remove stale voice-normalization references.
+- Added model-aware voice candidate generation for aliases, names, and voice IDs.
+- Audio submit now retries the next voice candidate when Kie returns the provider voice-range error.
+- Final failure includes the tried voice candidates so the next allowed voice can be diagnosed without exposing credentials.
+
+### QA Check
+
+- Run `npx vue-tsc --noEmit`.
+- Run `npm run build`.
+- Ran fake Kie audio server that rejects the first voice candidate and accepts fallback `Rachel`.
+- Verified `submitKieAudioJob({ voice: "rachel" })` tried `21m00Tcm4TlvDq8ikWAM` then `Rachel`, and returned task id on fallback.
+
+### Security Check
+
+- Voice candidates are static public voice identifiers/names, not secrets.
+- Retry uses the same configured Kie base URL and server-side API key.
+- No Authorization header, provider key, or full script body is logged.
+
 ## 2026-07-07 - Kie Audio Rejected Premade Voice Names
 
 ### Problem
