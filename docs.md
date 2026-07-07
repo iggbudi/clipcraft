@@ -1,5 +1,35 @@
 # ClipCraft Engineering Notes
 
+## 2026-07-07 - Audio Script Was Biased Toward English
+
+### Problem
+
+Audio output pronounced or spelled dialogue like English even when the user wrote the project/scene in Indonesian.
+
+### Cause
+
+`prompts/audio-script.md` used English-only instructions and English examples for ElevenLabs. The prompt only said to preserve meaning, not to preserve the source language, so the prompt LLM could rewrite Indonesian dialogue into English-style wording. The Kie audio payload also left `language_code` empty, so Indonesian pronunciation was left entirely to provider auto-detection.
+
+### Fix
+
+- Rewrote `prompts/audio-script.md` with explicit language preservation rules.
+- Added Indonesian examples and removed English spoken-output examples from the audio script prompt.
+- Updated `server/plugins/seed-prompts.ts` so existing database prompt templates are updated when prompt files change.
+- Added Indonesian language detection in `server/utils/kie.ts`; Indonesian scripts now send `language_code: "id"` to Kie/ElevenLabs.
+
+### QA Check
+
+- Run `npx vue-tsc --noEmit`.
+- Run `npm run build`.
+- Scanned the audio prompt to confirm the old English spoken examples were removed.
+- Ran a fake Kie audio server and verified Indonesian script payload includes `language_code: "id"`.
+
+### Security Check
+
+- Prompt and seeder changes do not expose provider credentials.
+- Seeder updates only static local prompt templates from repository files.
+- Language detection reads the generated script text only and does not add new network, SQL, or filesystem inputs.
+
 ## 2026-07-07 - Scene Generate Returned HTML Instead of Job JSON
 
 ### Problem

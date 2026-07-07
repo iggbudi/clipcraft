@@ -1,22 +1,22 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { query } from '../utils/db'
 import { randomUUID } from 'crypto'
+import { query } from '../utils/db'
 
 const PROMPTS = [
   {
     key: 'character_sheet_prompt_v1',
-    title: 'Character Sheet — Actor Identity Lock',
+    title: 'Character Sheet - Actor Identity Lock',
     file: 'prompts/character-sheet.md',
   },
   {
     key: 'environment_sheet_prompt_v1',
-    title: 'Environment Sheet — Place Identity Lock',
+    title: 'Environment Sheet - Place Identity Lock',
     file: 'prompts/environment-sheet.md',
   },
   {
     key: 'product_sheet_prompt_v1',
-    title: 'Product Sheet — Product Identity Lock',
+    title: 'Product Sheet - Product Identity Lock',
     file: 'prompts/product-sheet.md',
   },
   {
@@ -31,12 +31,12 @@ const PROMPTS = [
   },
   {
     key: 'audio_script_v1',
-    title: 'Audio Script — ElevenLabs v3 Style',
+    title: 'Audio Script - ElevenLabs v3 Style',
     file: 'prompts/audio-script.md',
   },
   {
     key: 'seedance2_video_prompt_v1',
-    title: 'Seedance 2 Video Prompt — OptiPro Stable',
+    title: 'Seedance 2 Video Prompt - OptiPro Stable',
     file: 'prompts/video-prompt.md',
   },
 ]
@@ -46,36 +46,55 @@ export default defineNitroPlugin(async () => {
     console.log('[seed-prompts] Seeding master prompts...')
 
     for (const prompt of PROMPTS) {
-      // Check if template already exists
+      const filePath = join(process.cwd(), prompt.file)
+      const content = readFileSync(filePath, 'utf-8')
+
       const existing = await query(
-        'SELECT id FROM prompt_templates WHERE key = ?',
-        [prompt.key]
+        'SELECT id, content, version FROM prompt_templates WHERE key = ?',
+        [prompt.key],
       )
 
       if (existing.rows.length > 0) {
-        console.log(`[seed-prompts] Template "${prompt.key}" already exists, skipping`)
+        const row = existing.rows[0] as any
+
+        if (String(row.content || '') !== content) {
+          const nextVersion = Number(row.version || 1) + 1
+          const versionId = randomUUID()
+
+          await query(
+            `UPDATE prompt_templates
+             SET title = ?, content = ?, version = ?, updated_at = datetime('now')
+             WHERE id = ?`,
+            [prompt.title, content, nextVersion, row.id],
+          )
+
+          await query(
+            `INSERT INTO prompt_template_versions (id, template_id, key, title, content, version, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`,
+            [versionId, row.id, prompt.key, prompt.title, content, nextVersion],
+          )
+
+          console.log(`[seed-prompts] Updated "${prompt.key}" to version ${nextVersion}`)
+        } else {
+          console.log(`[seed-prompts] Template "${prompt.key}" already up to date`)
+        }
+
         continue
       }
-
-      // Read prompt content from file
-      const filePath = join(process.cwd(), prompt.file)
-      const content = readFileSync(filePath, 'utf-8')
 
       const templateId = randomUUID()
       const versionId = randomUUID()
 
-      // Insert into prompt_templates
       await query(
         `INSERT INTO prompt_templates (id, key, title, content, version, created_at, updated_at)
          VALUES (?, ?, ?, ?, 1, datetime('now'), datetime('now'))`,
-        [templateId, prompt.key, prompt.title, content]
+        [templateId, prompt.key, prompt.title, content],
       )
 
-      // Insert into prompt_template_versions (immutable copy)
       await query(
         `INSERT INTO prompt_template_versions (id, template_id, key, title, content, version, created_at)
          VALUES (?, ?, ?, ?, ?, 1, datetime('now'))`,
-        [versionId, templateId, prompt.key, prompt.title, content]
+        [versionId, templateId, prompt.key, prompt.title, content],
       )
 
       console.log(`[seed-prompts] Seeded "${prompt.key}"`)

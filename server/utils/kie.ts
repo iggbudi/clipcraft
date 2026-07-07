@@ -195,6 +195,33 @@ function normalizeKieVoice(voice?: string): string {
   return voiceMap[voice || ''] || voice || 'Rachel'
 }
 
+function detectKieLanguageCode(text: string): string {
+  const normalized = ` ${text.toLowerCase()} `
+  const indonesianSignals = [
+    ' aku ',
+    ' kamu ',
+    ' saya ',
+    ' kita ',
+    ' ini ',
+    ' itu ',
+    ' yang ',
+    ' dan ',
+    ' dengan ',
+    ' untuk ',
+    ' karena ',
+    ' banget ',
+    ' nih ',
+    ' dong ',
+    ' ya ',
+    ' sih ',
+    ' kulit ',
+    ' cerah ',
+    ' lembap ',
+  ]
+
+  return indonesianSignals.some((signal) => normalized.includes(signal)) ? 'id' : ''
+}
+
 function formatKieTaskError(taskId: string, record: any, response: any): string | undefined {
   const failMessage = record?.failMsg || record?.error
   const failCode = record?.failCode
@@ -274,6 +301,7 @@ export async function submitKieAudioJob(params: KieAudioParams): Promise<KieTask
   const url = `${config.kieBaseUrl.replace(/\/$/, '')}/api/v1/jobs/createTask`
 
   const voice = normalizeKieVoice(params.voice)
+  const languageCode = detectKieLanguageCode(params.script)
   const body: any = {
     model,
     input: model.includes('text-to-dialogue')
@@ -296,7 +324,7 @@ export async function submitKieAudioJob(params: KieAudioParams): Promise<KieTask
           timestamps: false,
           previous_text: '',
           next_text: '',
-          language_code: '',
+          language_code: languageCode,
         },
   }
 
