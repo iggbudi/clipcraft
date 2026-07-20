@@ -1,16 +1,37 @@
 <template>
   <div class="project-workspace">
-    <h1>Project Workspace</h1>
+    <h1>Ruang Kerja Proyek</h1>
     <p class="project-id">ID: {{ projectId }}</p>
+
+    <section v-if="pipeline" class="section campaign-overview">
+      <div class="overview-head"><div><span class="eyebrow">TINDAKAN BERIKUTNYA</span><h2>{{ pipeline.next.action }}</h2><p v-if="pipeline.next.blocker">{{ pipeline.next.blocker }}</p></div><NuxtLink :to="pipeline.next.href" class="primary-action">Lanjutkan</NuxtLink></div>
+      <div class="pipeline-grid">
+        <NuxtLink v-for="step in pipeline.steps" :key="step.key" :to="step.href" class="pipeline-card" :class="step.status">
+          <span class="pipeline-status">{{ statusLabel(step.status) }}</span><strong>{{ step.label }}</strong><small>{{ step.action }}</small><span v-if="step.blocker" class="blocker">{{ step.blocker }}</span>
+        </NuxtLink>
+      </div>
+    </section>
+
+    <section v-if="briefForm" class="section">
+      <div class="section-heading"><div><h2>Ringkasan Kampanye</h2><p>Snapshot ini menjadi sumber untuk adegan dan semua proses pembuatan berikutnya.</p></div><button class="primary-action" :disabled="savingBrief" @click="saveBrief">{{ savingBrief ? 'Menyimpan...' : 'Simpan Ringkasan' }}</button></div>
+      <div class="brief-grid">
+        <label>Nama<input v-model="briefForm.name" /></label><label>Objective<select v-model="briefForm.campaignObjective"><option value="awareness">Awareness</option><option value="engagement">Engagement</option><option value="conversion">Conversion</option><option value="leads">Leads</option></select></label>
+        <label class="wide">Brief<textarea v-model="briefForm.brief" rows="3"></textarea></label><label>Durasi<input v-model.number="briefForm.duration" type="number" min="5" max="60" /></label><label>Audience<input v-model="briefForm.audience" /></label>
+        <label>Format<select v-model="briefForm.creativeFormat"><option value="ugc">UGC</option><option value="testimonial">Testimonial</option><option value="demo">Demo</option><option value="problem_solution">Problem–Solution</option><option value="showcase">Showcase</option></select></label><label>Platform<input v-model="platformText" placeholder="tiktok, instagram_reels" /></label>
+        <label>USP<textarea v-model="briefForm.usp" rows="2"></textarea></label><label>Pain points<textarea v-model="briefForm.painPoints" rows="2"></textarea></label><label>CTA<input v-model="briefForm.cta" /></label><label>Destination<input v-model="briefForm.destination" /></label>
+        <label>Klaim wajib<textarea v-model="briefForm.mandatoryClaims" rows="2"></textarea></label><label>Klaim terlarang<textarea v-model="briefForm.prohibitedClaims" rows="2"></textarea></label><label>Bahasa<input v-model="briefForm.language" /></label><label>Tone<input v-model="briefForm.tone" /></label><label class="wide">Brand guideline<textarea v-model="briefForm.brandGuidelines" rows="2"></textarea></label>
+      </div>
+      <p v-if="briefMessage" class="save-message">{{ briefMessage }}</p>
+    </section>
 
     <!-- References Section -->
     <section class="section">
-      <h2>References</h2>
+      <h2>Referensi</h2>
 
       <div class="ref-groups">
         <!-- Actor References -->
         <div class="ref-group">
-          <h3>🎭 Actor References</h3>
+          <h3>🎭 Referensi Karakter</h3>
           <p class="ref-desc">Foto model/orang yang akan menjadi karakter di video</p>
           <div class="ref-assets">
             <MediaCard
@@ -32,7 +53,7 @@
 
         <!-- Product References -->
         <div class="ref-group">
-          <h3>📦 Product References</h3>
+          <h3>📦 Referensi Produk</h3>
           <p class="ref-desc">Foto produk yang akan diiklankan</p>
           <div class="ref-assets">
             <MediaCard
@@ -54,7 +75,7 @@
 
         <!-- Place References -->
         <div class="ref-group">
-          <h3>🏠 Place References</h3>
+          <h3>🏠 Referensi Lingkungan</h3>
           <p class="ref-desc">Foto lokasi/background untuk scene video</p>
           <div class="ref-assets">
             <MediaCard
@@ -76,7 +97,7 @@
 
         <!-- Extra References -->
         <div class="ref-group">
-          <h3>📎 Extra References</h3>
+          <h3>📎 Referensi Tambahan</h3>
           <p class="ref-desc">Referensi tambahan (opsional)</p>
           <div class="ref-assets">
             <MediaCard
@@ -99,14 +120,8 @@
 
     <!-- Tutorial Section -->
     <section class="section tutorial-section">
-      <div class="tutorial-header">
-        <h2>📖 Tutorial — Contoh: Iklan Serum Vitamin C GlowUp</h2>
-        <button class="toggle-btn" @click="showTutorial = !showTutorial">
-          {{ showTutorial ? 'Tutup' : 'Buka Tutorial' }}
-        </button>
-      </div>
-
-      <div v-if="showTutorial" class="tutorial-content">
+      <HelpDrawer title="Panduan Proyek dan Referensi" trigger-label="Buka panduan proyek">
+      <div class="tutorial-content">
         <!-- Step 1: Upload -->
         <div class="tutorial-step">
           <div class="step-header">
@@ -120,7 +135,7 @@
               <div class="example-item">
                 <div class="example-icon">🎭</div>
                 <div class="example-info">
-                  <strong>Actor</strong>
+                  <strong>Karakter</strong>
                   <p>Foto model wanita yang akan menjadi karakter di iklan. Pilih foto dengan pencahayaan bagus, wajah jelas, dan ekspresi yang sesuai dengan tone "elegant".</p>
                   <span class="example-tip">💡 Contoh: Foto selfie model, foto portrait, atau foto dari photoshoot</span>
                 </div>
@@ -129,7 +144,7 @@
               <div class="example-item">
                 <div class="example-icon">📦</div>
                 <div class="example-info">
-                  <strong>Product</strong>
+                  <strong>Produk</strong>
                   <p>Foto serum Vitamin C GlowUp. Pastikan foto menunjukkan kemasan produk dengan jelas, termasuk label dan warna produk.</p>
                   <span class="example-tip">💡 Contoh: Foto produk di atas meja, foto close-up kemasan, atau foto flat lay</span>
                 </div>
@@ -138,7 +153,7 @@
               <div class="example-item">
                 <div class="example-icon">🏠</div>
                 <div class="example-info">
-                  <strong>Place</strong>
+                  <strong>Lingkungan</strong>
                   <p>Foto tempat yang akan menjadi background video. Untuk skincare, biasanya menggunakan foto kamar tidur, meja rias, atau kamar mandi yang aesthetic.</p>
                   <span class="example-tip">💡 Contoh: Foto meja rias dengan cermin, kamar tidur minimalis, atau bathroom aesthetic</span>
                 </div>
@@ -151,7 +166,7 @@
         <div class="tutorial-step">
           <div class="step-header">
             <span class="step-num">2</span>
-            <h3>Generate Karakter, Produk & Lingkungan</h3>
+            <h3>Buat Karakter, Produk, dan Lingkungan</h3>
           </div>
           <div class="step-body">
             <p>Setelah upload referensi, buka menu di sidebar untuk generate sheet:</p>
@@ -161,21 +176,21 @@
                 <span class="wf-icon">🎭</span>
                 <div>
                   <strong>Character Studio</strong>
-                  <span class="wf-desc">Upload foto actor → Generate prompt → Generate karakter sheet</span>
+                  <span class="wf-desc">Unggah foto karakter → Buat prompt → Buat lembar karakter</span>
                 </div>
               </NuxtLink>
               <NuxtLink to="/product" class="workflow-link">
                 <span class="wf-icon">📦</span>
                 <div>
-                  <strong>Product Studio</strong>
-                  <span class="wf-desc">Upload foto produk → Generate prompt → Generate produk sheet</span>
+                  <strong>Studio Produk</strong>
+                  <span class="wf-desc">Unggah foto produk → Buat prompt → Buat lembar produk</span>
                 </div>
               </NuxtLink>
               <NuxtLink to="/environment" class="workflow-link">
                 <span class="wf-icon">🏠</span>
                 <div>
                   <strong>Environment Studio</strong>
-                  <span class="wf-desc">Upload foto tempat → Generate prompt → Generate lingkungan sheet</span>
+                  <span class="wf-desc">Unggah foto tempat → Buat prompt → Buat lembar lingkungan</span>
                 </div>
               </NuxtLink>
             </div>
@@ -184,7 +199,7 @@
               <strong>Contoh untuk project skincare:</strong>
               <ul>
                 <li><strong>Character Sheet</strong> → AI membuat deskripsi karakter dari foto model (warna kulit, rambut, ekspresi)</li>
-                <li><strong>Product Sheet</strong> → AI membuat deskripsi produk dari foto serum (bentuk botol, warna, label)</li>
+                <li><strong>Lembar Produk</strong> → AI membuat deskripsi produk dari foto serum (bentuk botol, warna, label)</li>
                 <li><strong>Environment Sheet</strong> → AI membuat deskripsi tempat dari foto meja rias (pencahayaan, dekorasi, suasana)</li>
               </ul>
             </div>
@@ -203,14 +218,14 @@
                 <span class="wf-icon">🎬</span>
                 <div>
                   <strong>Scene Studio</strong>
-                  <span class="wf-desc">Generate konsep scene → Pilih hook, dialog, timeline</span>
+                  <span class="wf-desc">Buat konsep adegan → Pilih pembuka, dialog, dan linimasa</span>
                 </div>
               </NuxtLink>
               <NuxtLink to="/storyboard" class="workflow-link">
                 <span class="wf-icon">🖼️</span>
                 <div>
                   <strong>Storyboard Studio</strong>
-                  <span class="wf-desc">Generate prompt storyboard → Generate gambar storyboard</span>
+                  <span class="wf-desc">Buat prompt storyboard → Buat gambar storyboard</span>
                 </div>
               </NuxtLink>
             </div>
@@ -231,14 +246,14 @@
         <div class="tutorial-step">
           <div class="step-header">
             <span class="step-num">4</span>
-            <h3>Generate Audio</h3>
+            <h3>Buat Audio</h3>
           </div>
           <div class="step-body">
             <NuxtLink to="/audio" class="workflow-link">
               <span class="wf-icon">🎵</span>
               <div>
                 <strong>Audio Studio</strong>
-                <span class="wf-desc">Generate script audio → Generate raw audio → Fit durasi</span>
+                <span class="wf-desc">Buat naskah audio → Buat audio mentah → Sesuaikan durasi</span>
               </div>
             </NuxtLink>
 
@@ -246,7 +261,7 @@
               <strong>Contoh audio skincare:</strong>
               <ul>
                 <li>AI akan membuat script dengan tag performa: <code>[excited] "Kulit kusam bikin nggak PD?"</code></li>
-                <li>Generate audio dari script → dapat file MP3</li>
+                <li>Buat audio dari naskah → dapatkan berkas MP3</li>
                 <li>Fit durasi audio agar pas dengan video (misal 15 detik)</li>
               </ul>
             </div>
@@ -257,14 +272,14 @@
         <div class="tutorial-step">
           <div class="step-header">
             <span class="step-num">5</span>
-            <h3>Generate Video Final</h3>
+            <h3>Buat Video Final</h3>
           </div>
           <div class="step-body">
             <NuxtLink to="/video" class="workflow-link">
               <span class="wf-icon">🎥</span>
               <div>
                 <strong>Video Studio</strong>
-                <span class="wf-desc">Generate video prompt → Submit Seedance 2 → Tunggu video jadi</span>
+                <span class="wf-desc">Buat prompt video → Kirim ke Seedance 2 → Tunggu video selesai</span>
               </div>
             </NuxtLink>
 
@@ -286,7 +301,7 @@
           <div class="summary-flow">
             <span class="flow-step">Upload Foto</span>
             <span class="flow-arrow">→</span>
-            <span class="flow-step">Generate Sheet</span>
+            <span class="flow-step">Buat Lembar Identitas</span>
             <span class="flow-arrow">→</span>
             <span class="flow-step">Buat Scene</span>
             <span class="flow-arrow">→</span>
@@ -299,6 +314,7 @@
           <p class="summary-note">Setiap step harus di-<strong>approve</strong> sebelum lanjut ke step berikutnya.</p>
         </div>
       </div>
+      </HelpDrawer>
     </section>
   </div>
 </template>
@@ -311,7 +327,11 @@ const projectId = computed(() => route.params.id as string)
 
 const assets = ref<any[]>([])
 const loading = ref(true)
-const showTutorial = ref(false)
+const pipeline = ref<any>(null)
+const briefForm = ref<any>(null)
+const platformText = ref('')
+const savingBrief = ref(false)
+const briefMessage = ref('')
 
 const actorAssets = computed(() => assets.value.filter(a => a.type === 'actor'))
 const productAssets = computed(() => assets.value.filter(a => a.type === 'product'))
@@ -330,6 +350,27 @@ async function fetchAssets() {
   }
 }
 
+async function fetchPipeline() {
+  pipeline.value = await $fetch(`/api/projects/${projectId.value}/pipeline`)
+  const p: any = pipeline.value.project
+  briefForm.value = { name: p.name || '', brief: p.brief || '', duration: p.duration || 15, audience: p.audience || '', tone: p.tone || '', offer: p.offer || '', campaignObjective: p.campaign_objective || 'awareness', creativeFormat: p.creative_format || 'ugc', usp: p.usp || '', painPoints: p.pain_points || '', mandatoryClaims: p.mandatory_claims || '', prohibitedClaims: p.prohibited_claims || '', cta: p.cta || '', language: p.language || 'Bahasa Indonesia', destination: p.destination || '', brandGuidelines: p.brand_guidelines || '' }
+  try { platformText.value = JSON.parse(p.platforms || '[]').join(', ') } catch { platformText.value = '' }
+}
+
+async function saveBrief() {
+  savingBrief.value = true; briefMessage.value = ''
+  try {
+    const allowed = ['tiktok', 'instagram_reels', 'youtube_shorts', 'marketplace', 'other']
+    const platforms = platformText.value.split(',').map(value => value.trim()).filter(value => allowed.includes(value))
+    if (!platforms.length) throw new Error('Isi minimal satu platform yang valid')
+    await $fetch(`/api/projects/${projectId.value}`, { method: 'PUT', body: { ...briefForm.value, platforms } })
+    briefMessage.value = 'Brief tersimpan dan siap dipakai sebagai snapshot generation.'; await fetchPipeline()
+  } catch (e: any) { briefMessage.value = e.data?.message || e.message }
+  finally { savingBrief.value = false }
+}
+
+function statusLabel(status: string) { return ({ approved: 'Disetujui', ready: 'Siap', blocked: 'Terkunci', generating: 'Diproses', needs_review: 'Perlu Ditinjau' } as any)[status] || status }
+
 function handleUploaded(asset: any) {
   assets.value.unshift(asset)
 }
@@ -339,11 +380,11 @@ async function handleDelete(assetId: string) {
     await $fetch(`/api/assets/${assetId}`, { method: 'DELETE' })
     assets.value = assets.value.filter(a => a.id !== assetId)
   } catch (e: any) {
-    alert('Failed to delete asset: ' + e.message)
+    alert('Gagal menghapus aset: ' + e.message)
   }
 }
 
-onMounted(fetchAssets)
+onMounted(() => { fetchAssets(); fetchPipeline() })
 </script>
 
 <style scoped>
@@ -365,6 +406,8 @@ onMounted(fetchAssets)
   font-size: 1.25rem;
   margin-bottom: 1rem;
 }
+.overview-head,.section-heading { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1rem; }
+.overview-head h2,.section-heading h2 { margin:.2rem 0; }.eyebrow { font-size:.7rem; color:var(--color-primary); font-weight:700; }.primary-action { background:var(--color-primary);color:#fff;border:0;border-radius:6px;padding:.65rem 1rem;text-decoration:none;cursor:pointer; }.primary-action:disabled{opacity:.5}.pipeline-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.65rem}.pipeline-card{display:flex;flex-direction:column;gap:.3rem;padding:.8rem;border:1px solid #ddd;border-radius:7px;color:#222;text-decoration:none;background:#fff}.pipeline-card.approved{border-color:#66bb6a;background:#f1f8f2}.pipeline-card.blocked{opacity:.62}.pipeline-card.needs_review{border-color:var(--color-warning);background:var(--color-warning-bg)}.pipeline-status{font-size:.65rem;text-transform:uppercase;color:#666}.pipeline-card small,.blocker{font-size:.72rem;color:#666}.blocker{color:#b71c1c}.brief-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.brief-grid label{display:flex;flex-direction:column;gap:.35rem;font-size:.8rem;font-weight:600}.brief-grid input,.brief-grid textarea,.brief-grid select{padding:.55rem;border:1px solid #ddd;border-radius:6px;font:inherit}.brief-grid .wide{grid-column:1/-1}.save-message{padding:.7rem;background:#f5f5f5;border-radius:6px}
 
 /* References */
 .ref-groups {
@@ -416,7 +459,7 @@ onMounted(fetchAssets)
 }
 
 .toggle-btn {
-  background: #1976d2;
+  background: var(--color-primary);
   color: #fff;
   border: none;
   padding: 0.5rem 1rem;
@@ -426,7 +469,7 @@ onMounted(fetchAssets)
 }
 
 .toggle-btn:hover {
-  background: #1565c0;
+  background: var(--color-primary-hover);
 }
 
 .tutorial-content {
@@ -453,7 +496,7 @@ onMounted(fetchAssets)
 .step-num {
   width: 32px;
   height: 32px;
-  background: #1976d2;
+  background: var(--color-primary);
   color: #fff;
   border-radius: 50%;
   display: flex;
@@ -519,8 +562,8 @@ onMounted(fetchAssets)
 .example-tip {
   display: block;
   font-size: 0.75rem;
-  color: #1976d2;
-  background: #e3f2fd;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
   padding: 0.375rem 0.625rem;
   border-radius: 4px;
 }
@@ -547,8 +590,8 @@ onMounted(fetchAssets)
 }
 
 .workflow-link:hover {
-  background: #e3f2fd;
-  border-color: #90caf9;
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
 }
 
 .wf-icon {
@@ -651,5 +694,23 @@ onMounted(fetchAssets)
   margin: 0;
   font-size: 0.875rem;
   color: #2e7d32;
+}
+
+@media (max-width: 700px) {
+  .project-workspace { min-width: 0; }
+  .section { padding: 1rem; }
+  .overview-head,
+  .section-heading { align-items: stretch; flex-direction: column; }
+  .overview-head .primary-action,
+  .section-heading .primary-action { box-sizing: border-box; text-align: center; width: 100%; }
+  .pipeline-grid,
+  .brief-grid,
+  .ref-groups { grid-template-columns: minmax(0, 1fr); }
+  .brief-grid .wide { grid-column: auto; }
+  .brief-grid input,
+  .brief-grid textarea,
+  .brief-grid select { box-sizing: border-box; min-width: 0; width: 100%; }
+  .ref-group { min-width: 0; }
+  .example-item { align-items: flex-start; }
 }
 </style>

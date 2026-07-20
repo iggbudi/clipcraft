@@ -19,6 +19,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const { projectId, promptRecordId, voice } = parsed.data
+  await requireActiveStages(projectId, ['scene', 'storyboard'])
+  const prompt = await query("SELECT id FROM prompt_records WHERE id = ? AND project_id = ? AND template_key = 'audio_script_v1'", [promptRecordId, projectId])
+  if (!prompt.rows.length) throw createError({ statusCode: 400, message: 'Audio prompt does not belong to project' })
   const job = await createJob({
     projectId,
     kind: 'audio',

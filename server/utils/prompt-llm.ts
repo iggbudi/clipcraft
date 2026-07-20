@@ -1,9 +1,14 @@
 import { getConfig } from './config'
 import { getMockPromptResponse } from './dry-run'
+import { buildUntrustedPrompt, redactSensitiveText } from './prompt-security'
+import { applyReasoningEffort, applyTemperature, buildChatCompletionsUrl } from './provider-url'
 
 export interface PromptMessage {
   role: 'system' | 'user' | 'assistant'
-  content: string
+  content: string | Array<
+    | { type: 'text'; text: string }
+    | { type: 'image_url'; image_url: { url: string; detail?: 'auto' | 'low' | 'high' } }
+  >
 }
 
 export interface CallPromptLlmParams {
@@ -30,7 +35,8 @@ export async function callPromptLlm(params: CallPromptLlmParams): Promise<Prompt
   // Dry run mode - return mock response
   if (await isDryRun()) {
     // Extract template key from system message if available
-    const systemMsg = params.messages.find(m => m.role === 'system')?.content || ''
+    const rawSystemMsg = params.messages.find(m => m.role === 'system')?.content || ''
+    const systemMsg = typeof rawSystemMsg === 'string' ? rawSystemMsg : rawSystemMsg.map(part => part.type === 'text' ? part.text : '').join(' ')
     let templateKey = 'unknown'
     
     // Try to detect template type from system message
@@ -44,6 +50,8 @@ export async function callPromptLlm(params: CallPromptLlmParams): Promise<Prompt
       templateKey = 'scene_generator_v1'
     } else if (systemMsg.includes('audio') || systemMsg.includes('ElevenLabs')) {
       templateKey = 'audio_script_v1'
+    } else if (systemMsg.includes('publication') || systemMsg.includes('publikasi')) {
+      templateKey = 'publish_draft_v1'
     } else if (systemMsg.includes('Seedance') || systemMsg.includes('video')) {
       templateKey = 'seedance2_video_prompt_v1'
     }
@@ -75,14 +83,14 @@ export async function callPromptLlm(params: CallPromptLlmParams): Promise<Prompt
   const body: any = {
     model,
     messages: params.messages,
-    temperature,
     stream: false,
   }
 
+  // OpenAI reasoning models only support their default temperature.
+  applyTemperature(body, config.promptLlmProvider, config.promptLlmReasoningEffort, temperature, model)
+
   // Add reasoning effort if configured
-  if (config.promptLlmReasoningEffort === 'high') {
-    body.reasoning = { effort: 'high' }
-  }
+  applyReasoningEffort(body, config.promptLlmProvider, config.promptLlmReasoningEffort)
 
   // Add response format if JSON requested
   if (params.responseFormat === 'json') {
@@ -90,23 +98,38 @@ export async function callPromptLlm(params: CallPromptLlmParams): Promise<Prompt
   }
 
   // Make API call
-  const url = `${config.promptLlmBaseUrl.replace(/\/$/, '')}/v1/chat/completions`
+  const url = buildChatCompletionsUrl(config.promptLlmBaseUrl)
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${config.promptLlmApiKey}`,
-    },
-    body: JSON.stringify(body),
-  })
-
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => 'Unknown error')
-    throw new Error(`Prompt LLM API error (${response.status}): ${errorText}`)
+  const timeoutSeconds = config.promptLlmTimeoutSeconds
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), timeoutSeconds * 1000)
+  let response: Response
+  let responseText = ''
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${config.promptLlmApiKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    })
+    responseText = await response.text()
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(`Prompt LLM request timed out after ${timeoutSeconds} seconds`)
+    }
+    throw error
+  } finally {
+    clearTimeout(timeout)
   }
 
-  const data = parsePromptLlmResponse(await response.text(), model)
+  if (!response.ok) {
+    const safeError = redactSensitiveText(responseText || 'Unknown error', [config.promptLlmApiKey])
+    throw new Error(`Prompt LLM API error (${response.status}): ${safeError}`)
+  }
+  const data = parsePromptLlmResponse(responseText, model)
 
   // Extract response text
   const text = data.choices?.[0]?.message?.content || ''
@@ -183,22 +206,9 @@ export function buildPromptMessages(
   userInput: string,
   references?: Record<string, string>
 ): PromptMessage[] {
-  const messages: PromptMessage[] = [
-    { role: 'system', content: systemPrompt },
+  const content = buildUntrustedPrompt(systemPrompt, userInput, references)
+  return [
+    { role: 'system', content: content.system },
+    { role: 'user', content: content.user },
   ]
-
-  // Build user message with optional reference context
-  let userContent = userInput
-
-  if (references && Object.keys(references).length > 0) {
-    const refContext = Object.entries(references)
-      .map(([key, value]) => `## ${key}\n${value}`)
-      .join('\n\n')
-
-    userContent = `${userInput}\n\n---\n\n## Reference Context\n${refContext}`
-  }
-
-  messages.push({ role: 'user', content: userContent })
-
-  return messages
 }

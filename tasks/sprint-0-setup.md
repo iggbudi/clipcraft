@@ -58,7 +58,7 @@ tags:
   - `reviews`
   - `operator_settings`
 - [x] Buat `server/plugins/migrate.ts` — auto-run migrasi saat startup
-- [ ] Verifikasi tabel terbuat dengan query manual
+- [x] Verifikasi tabel terbuat dengan query manual
 
 ### 0-4: Environment Variables
 - [x] Buat `.env.example` dengan semua variabel dari TECHSTACK

@@ -1,462 +1,63 @@
 <template>
   <div class="storyboard-page">
-    <h1>Storyboard Studio</h1>
-    <p>Storyboard prompt and image generation.</p>
+    <header class="page-header">
+      <div><p class="eyebrow">STORYBOARD</p><h1>Lihat rencana visual video Anda</h1><p>AI memakai konsep aktif dan aset Project secara otomatis.</p></div>
+      <button class="btn-primary" :disabled="!stageAllowed || generating" @click="createStoryboard">{{ generating ? statusText : latestImage ? 'Buat versi baru' : 'Buat Storyboard' }}</button>
+    </header>
 
-    <!-- Scene Selection -->
-    <section class="section">
-      <h2>Select Scene</h2>
-      <div v-if="scenes.length === 0" class="empty-state">
-        <p>No scenes available. Generate scenes first in Scene Studio.</p>
-      </div>
-      <div v-else class="scenes-list">
-        <div
-          v-for="scene in scenes"
-          :key="scene.id"
-          class="scene-option"
-          :class="{ selected: selectedScene?.id === scene.id }"
-          @click="selectedScene = scene"
-        >
-          <input
-            type="radio"
-            name="scene"
-            :checked="selectedScene?.id === scene.id"
-          />
-          <div>
-            <strong>{{ scene.concept || 'Untitled' }}</strong>
-            <p v-if="scene.dialogue">{{ scene.dialogue.substring(0, 100) }}...</p>
-          </div>
-          <span v-if="scene.selected" class="selected-badge">SELECTED</span>
-        </div>
-      </div>
+    <p v-if="!selectedScene" class="notice">Buat konsep video terlebih dahulu. Setelah itu, storyboard dapat dibuat tanpa pengisian tambahan.</p>
+    <section v-else class="scene-summary"><span>Konsep aktif</span><strong>{{ selectedScene.concept }}</strong><small>Format storyboard: {{ aspectRatio }} ({{ aspectRatioLabel }})</small></section>
+
+    <section v-if="latestImage" class="result-card">
+      <h2>Storyboard Anda</h2>
+      <p v-if="latestImagePendingReview" class="review-state">Versi terbaru menunggu review</p>
+      <img :src="latestImage.url" alt="Storyboard video" />
+      <ReviewPanel v-if="latestImageJobId" :job-id="latestImageJobId" :project-id="projectId" output-type="storyboard" />
     </section>
+    <ContextualEmptyState v-else-if="selectedScene" title="Storyboard siap dibuat" description="Klik satu tombol. AI akan menyusun prompt visual dan membuat gambarnya secara otomatis." />
 
-    <!-- Generate Storyboard Prompt -->
-    <section v-if="selectedScene" class="section">
-      <h2>Storyboard Prompt</h2>
-      <button
-        class="btn-primary"
-        :disabled="generatingPrompt"
-        @click="generateStoryboardPrompt"
-      >
-        {{ generatingPrompt ? 'Generating...' : 'Generate Storyboard Prompt' }}
-      </button>
-
-      <div v-if="latestPrompt" class="prompt-preview">
-        <pre>{{ latestPrompt.output_text }}</pre>
-        <div class="prompt-meta">
-          <span>Model: {{ latestPrompt.model }}</span>
-          <span>Provider: {{ latestPrompt.provider }}</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Generate Storyboard Image -->
-    <section v-if="latestPrompt" class="section">
-      <h2>Storyboard Image</h2>
-      <button
-        class="btn-primary"
-        :disabled="generatingImage"
-        @click="generateStoryboardImage"
-      >
-        {{ generatingImage ? 'Generating...' : 'Generate Storyboard Image' }}
-      </button>
-
-      <div v-if="latestImage" class="image-preview">
-        <img :src="latestImage.url" alt="Storyboard" />
-        <div class="image-actions">
-          <button class="btn-success" @click="approve">✓ Approve</button>
-          <button class="btn-danger" @click="reject">✗ Reject</button>
-          <button class="btn-secondary" @click="generateStoryboardImage">↻ Regenerate</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Lineage -->
-    <section v-if="selectedScene" class="section">
-      <h2>Lineage</h2>
-      <div class="lineage">
-        <div class="lineage-node">
-          <span class="node-label">Scene</span>
-          <span class="node-value">{{ selectedScene.concept }}</span>
-        </div>
-        <div class="lineage-arrow">→</div>
-        <div class="lineage-node" :class="{ active: latestPrompt }">
-          <span class="node-label">Prompt</span>
-          <span class="node-value">{{ latestPrompt ? 'Generated' : 'Pending' }}</span>
-        </div>
-        <div class="lineage-arrow">→</div>
-        <div class="lineage-node" :class="{ active: latestImage }">
-          <span class="node-label">Image</span>
-          <span class="node-value">{{ latestImage ? 'Generated' : 'Pending' }}</span>
-        </div>
-      </div>
-    </section>
+    <details v-if="selectedScene" class="advanced">
+      <summary>Pengaturan lanjutan</summary>
+      <p class="advanced-note">Bagian ini opsional dan hanya diperlukan jika Anda ingin mengatur referensi atau mengubah instruksi teknis AI.</p>
+      <GenerationReferences :project-id="projectId" stage="storyboard" @change="selectedReferenceIds=$event" />
+      <div v-if="latestPrompt" class="prompt-preview"><h3>Instruksi AI</h3><pre>{{ latestPrompt.output_text }}</pre><AdvancedDetails :entries="[{ label: 'Model', value: latestPrompt.model }, { label: 'Provider', value: latestPrompt.provider }]" /><CreativeEditor :project-id="projectId" stage="storyboard" :source-prompt="latestPrompt" @saved="activeCreativeVersion=$event" @generate="generateFromVersion" /></div>
+    </details>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-
-const projectId = ref('')
-const scenes = ref<any[]>([])
-const selectedScene = ref<any>(null)
-const latestPrompt = ref<any>(null)
-const latestImage = ref<any>(null)
-const generatingPrompt = ref(false)
-const generatingImage = ref(false)
-
-async function fetchScenes() {
-  if (!projectId.value) return
-  try {
-    const data = await $fetch<any[]>(`/api/scenes?projectId=${projectId.value}`)
-    scenes.value = data
-    // Auto-select the selected scene
-    const selected = data.find(s => s.selected)
-    if (selected) {
-      selectedScene.value = selected
-    }
-  } catch (e) {
-    console.error('Failed to fetch scenes:', e)
-  }
+import { computed, onMounted, ref } from 'vue'
+const projectId=ref(''),selectedScene=ref<any>(null),latestPrompt=ref<any>(null),latestImage=ref<any>(null),activeCreativeVersion=ref<any>(null),latestImageJobId=ref(''),latestImagePendingReview=ref(false),selectedReferenceIds=ref<string[]>([])
+const aspectRatio=ref<'9:16'|'16:9'|'1:1'>('9:16')
+const aspectRatioLabel=computed(()=>aspectRatio.value==='9:16'?'Vertikal':aspectRatio.value==='16:9'?'Horizontal':'Persegi')
+const generatingPrompt=ref(false),generatingImage=ref(false),statusText=ref('Menyiapkan storyboard…')
+const generating=computed(()=>generatingPrompt.value||generatingImage.value)
+const {allowed:stageAllowed}=usePipelineGate(projectId,'storyboard');const {trackJob}=useJobTracker()
+async function fetchScenes(){if(!projectId.value)return;const data=await $fetch<any[]>(`/api/scenes?projectId=${projectId.value}`);selectedScene.value=data.find(scene=>scene.selected)||null}
+async function loadProject(){if(!projectId.value)return;const project=await $fetch<any>(`/api/projects/${projectId.value}`);const platforms=safeJsonParse(project.platforms,[]).map((item:any)=>String(item).toLowerCase());aspectRatio.value=platforms.some((item:string)=>/tiktok|reels|shorts/.test(item))?'9:16':platforms.some((item:string)=>item==='youtube')?'16:9':'9:16'}
+async function fetchLatestPrompt(preferredPromptId=''){if(!projectId.value)return;const data=await $fetch<any[]>(`/api/prompt-records?projectId=${projectId.value}&activeStage=storyboard`);const prompts=data.filter(prompt=>prompt.template_key==='storyboard_prompt_v1');latestPrompt.value=(preferredPromptId&&prompts.find(prompt=>prompt.id===preferredPromptId))||prompts.find(prompt=>prompt.is_active)||prompts[0]||null}
+async function fetchLatestImage(){
+  if(!projectId.value)return
+  const assets=await $fetch<any[]>(`/api/assets?projectId=${projectId.value}&type=generated&activeStage=storyboard`)
+  const images=assets.filter(asset=>safeJsonParse(asset.metadata,{}).imageType==='storyboard')
+  const jobs=await $fetch<any[]>(`/api/jobs?projectId=${projectId.value}`)
+  const storyboardJobs=jobs.filter(job=>job.kind==='image'&&safeJsonParse(job.payload,{}).imageType==='storyboard'&&job.result_asset_id)
+  const newestJob=storyboardJobs[0]
+  const reviewCandidate=newestJob?.status==='needs_review'?images.find(asset=>asset.id===newestJob.result_asset_id):null
+  latestImage.value=reviewCandidate||images.find(asset=>asset.is_active)||images[0]||null
+  const displayedJob=storyboardJobs.find(job=>job.result_asset_id===latestImage.value?.id)
+  latestImageJobId.value=displayedJob?.id||''
+  latestImagePendingReview.value=displayedJob?.status==='needs_review'
+  const metadata=safeJsonParse(latestImage.value?.metadata,{})
+  await fetchLatestPrompt(String(metadata.promptRecordId||''))
 }
-
-async function fetchLatestPrompt() {
-  if (!projectId.value) return
-  try {
-    const data = await $fetch<any[]>(`/api/prompt-records?projectId=${projectId.value}`)
-    const prompts = data.filter(p => p.template_key === 'storyboard_prompt_v1')
-    if (prompts.length > 0) {
-      latestPrompt.value = prompts[0]
-    }
-  } catch (e) {
-    console.error('Failed to fetch prompts:', e)
-  }
-}
-
-async function fetchLatestImage() {
-  if (!projectId.value) return
-  try {
-    const assets = await $fetch<any[]>(`/api/assets?projectId=${projectId.value}&type=generated`)
-    const storyboardImage = assets.find(asset => {
-      const metadata = safeJsonParse(asset.metadata, {})
-      return metadata.imageType === 'storyboard'
-    })
-
-    if (storyboardImage) {
-      latestImage.value = storyboardImage
-    }
-  } catch (e) {
-    console.error('Failed to fetch storyboard image:', e)
-  }
-}
-
-async function generateStoryboardPrompt() {
-  if (!selectedScene.value) return
-
-  generatingPrompt.value = true
-  try {
-    const result = await $fetch<any>('/api/prompts/storyboard', {
-      method: 'POST',
-      body: {
-        projectId: projectId.value,
-        userInput: `Generate a storyboard prompt for the following scene:\n\nConcept: ${selectedScene.value.concept}\nDialogue: ${selectedScene.value.dialogue}\nTimeline: ${JSON.stringify(selectedScene.value.timeline)}`,
-      },
-    })
-
-    // Poll for completion
-    await pollJob(result.jobId)
-    await fetchLatestPrompt()
-  } catch (e: any) {
-    alert('Failed to generate prompt: ' + e.message)
-  } finally {
-    generatingPrompt.value = false
-  }
-}
-
-async function generateStoryboardImage() {
-  if (!latestPrompt.value) return
-
-  generatingImage.value = true
-  try {
-    const result = await $fetch<any>('/api/generate/image', {
-      method: 'POST',
-      body: {
-        projectId: projectId.value,
-        imageType: 'storyboard',
-        promptRecordId: latestPrompt.value.id,
-        referenceAssetIds: [],
-      },
-    })
-
-    // Poll for completion
-    const job = await pollJob(result.jobId)
-
-    // Fetch the generated image
-    if (job.result_asset_id) {
-      latestImage.value = await $fetch<any>(`/api/assets/${job.result_asset_id}`)
-    } else {
-      await fetchLatestImage()
-    }
-  } catch (e: any) {
-    alert('Failed to generate image: ' + e.message)
-  } finally {
-    generatingImage.value = false
-  }
-}
-
-async function pollJob(jobId: string) {
-  const maxAttempts = 60
-  for (let i = 0; i < maxAttempts; i++) {
-    await new Promise(resolve => setTimeout(resolve, 2000))
-
-    const job = await $fetch<any>(`/api/jobs/${jobId}`)
-
-    if (job.status === 'completed' || job.status === 'needs_review') {
-      return job
-    }
-
-    if (job.status === 'failed') {
-      throw new Error(job.last_error || 'Job failed')
-    }
-  }
-  throw new Error('Job timeout')
-}
-
-function safeJsonParse(value: string | null, fallback: any) {
-  if (!value) return fallback
-  try {
-    return JSON.parse(value)
-  } catch {
-    return fallback
-  }
-}
-
-async function approve() {
-  if (!latestImage.value) return
-  try {
-    const jobs = await $fetch<any[]>(`/api/jobs?projectId=${projectId.value}`)
-    const imageJob = jobs.find(j => j.result_asset_id === latestImage.value.id)
-    if (imageJob) {
-      await $fetch(`/api/reviews/${imageJob.id}/approve`, { method: 'POST' })
-      alert('Storyboard approved!')
-    }
-  } catch (e: any) {
-    alert('Failed to approve: ' + e.message)
-  }
-}
-
-async function reject() {
-  if (!latestImage.value) return
-  try {
-    const jobs = await $fetch<any[]>(`/api/jobs?projectId=${projectId.value}`)
-    const imageJob = jobs.find(j => j.result_asset_id === latestImage.value.id)
-    if (imageJob) {
-      await $fetch(`/api/reviews/${imageJob.id}/reject`, { method: 'POST' })
-      alert('Storyboard rejected')
-    }
-  } catch (e: any) {
-    alert('Failed to reject: ' + e.message)
-  }
-}
-
-onMounted(() => {
-  projectId.value = localStorage.getItem('clipcraft_selected_project') || ''
-  fetchScenes()
-  fetchLatestPrompt()
-  fetchLatestImage()
-})
+async function createStoryboard(){if(!selectedScene.value)return;generatingPrompt.value=true;statusText.value='Menyusun rencana visual…';try{const result=await $fetch<any>('/api/prompts/storyboard',{method:'POST',body:{projectId:projectId.value,userInput:activeCreativeVersion.value?.fields?.prompt||`Buat storyboard dari konsep aktif berikut.\nKonsep: ${selectedScene.value.concept}\nDialog: ${selectedScene.value.dialogue}\nAlur: ${JSON.stringify(selectedScene.value.timeline)}`,creativeVersionId:activeCreativeVersion.value?.id}});trackJob(result.jobId,{completed:async(job)=>{generatingPrompt.value=false;const metadata=safeJsonParse(job.metadata,{});await fetchLatestPrompt(String(metadata.promptRecordId||''));await generateStoryboardImage()}})}catch(e:any){generatingPrompt.value=false;alert('Gagal membuat storyboard: '+(e.data?.message||e.message))}}
+async function generateStoryboardImage(){if(!latestPrompt.value)return;generatingImage.value=true;statusText.value='Membuat gambar storyboard…';try{const result=await $fetch<any>('/api/generate/image',{method:'POST',body:{projectId:projectId.value,imageType:'storyboard',promptRecordId:latestPrompt.value.id,referenceAssetIds:selectedReferenceIds.value,aspectRatio:aspectRatio.value}});latestImageJobId.value=result.jobId;trackJob(result.jobId,{completed:async(job)=>{generatingImage.value=false;if(job.result_asset_id)latestImage.value=await $fetch<any>(`/api/assets/${job.result_asset_id}`);else await fetchLatestImage()}})}catch(e:any){generatingImage.value=false;alert('Gagal membuat gambar storyboard: '+(e.data?.message||e.message))}}
+async function generateFromVersion(version:any){activeCreativeVersion.value=version;await createStoryboard()}
+function safeJsonParse(value:any,fallback:any){if(!value)return fallback;if(typeof value==='object')return value;try{return JSON.parse(String(value))}catch{return fallback}}
+onMounted(async()=>{projectId.value=localStorage.getItem('clipcraft_selected_project')||'';await loadProject();await Promise.all([fetchScenes(),fetchLatestImage()])})
 </script>
 
 <style scoped>
-.storyboard-page {
-  max-width: 1200px;
-}
-
-.section {
-  margin-bottom: 2rem;
-  padding: 1rem;
-  background: #fff;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-}
-
-.section h2 {
-  font-size: 1.125rem;
-  margin: 0 0 1rem;
-}
-
-.scenes-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.scene-option {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  border: 1px solid #e0e0e0;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.scene-option:hover {
-  background: #f5f5f5;
-}
-
-.scene-option.selected {
-  border-color: #1976d2;
-  background: #f8f9ff;
-}
-
-.scene-option strong {
-  display: block;
-  margin-bottom: 0.25rem;
-}
-
-.scene-option p {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: #666;
-}
-
-.selected-badge {
-  margin-left: auto;
-  font-size: 0.6875rem;
-  background: #1976d2;
-  color: #fff;
-  padding: 0.125rem 0.5rem;
-  border-radius: 4px;
-  font-weight: 600;
-}
-
-.prompt-preview {
-  margin-top: 1rem;
-  background: #f5f5f5;
-  padding: 1rem;
-  border-radius: 6px;
-}
-
-.prompt-preview pre {
-  margin: 0;
-  white-space: pre-wrap;
-  font-size: 0.8125rem;
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.prompt-meta {
-  display: flex;
-  gap: 1rem;
-  margin-top: 0.5rem;
-  font-size: 0.75rem;
-  color: #888;
-}
-
-.image-preview {
-  margin-top: 1rem;
-}
-
-.image-preview img {
-  max-width: 100%;
-  max-height: 400px;
-  border-radius: 6px;
-  margin-bottom: 1rem;
-}
-
-.image-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.lineage {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.lineage-node {
-  padding: 0.75rem;
-  background: #f5f5f5;
-  border-radius: 6px;
-  text-align: center;
-  min-width: 100px;
-}
-
-.lineage-node.active {
-  background: #e3f2fd;
-  border: 1px solid #1976d2;
-}
-
-.node-label {
-  display: block;
-  font-size: 0.6875rem;
-  color: #888;
-  text-transform: uppercase;
-}
-
-.node-value {
-  display: block;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  margin-top: 0.25rem;
-}
-
-.lineage-arrow {
-  font-size: 1.25rem;
-  color: #888;
-}
-
-.btn-primary {
-  background: #1976d2;
-  color: #fff;
-  border: none;
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.875rem;
-}
-
-.btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn-secondary {
-  background: #f5f5f5;
-  color: #333;
-  border: 1px solid #ddd;
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.875rem;
-}
-
-.btn-success {
-  background: #4caf50;
-  color: #fff;
-  border: none;
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.875rem;
-}
-
-.btn-danger {
-  background: #f44336;
-  color: #fff;
-  border: none;
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.875rem;
-}
-
-.empty-state {
-  text-align: center;
-  padding: 2rem;
-  color: #888;
-}
+.storyboard-page{max-width:900px}.page-header{display:flex;justify-content:space-between;align-items:flex-start;gap:2rem;margin-bottom:1.5rem}.eyebrow{margin:0;color:var(--color-primary);font-size:.72rem;font-weight:700}.page-header h1{margin:.3rem 0}.page-header p:last-child{margin:0;color:#666}.btn-primary{background:var(--color-primary);color:#fff;border:0;padding:.7rem 1rem;border-radius:7px;cursor:pointer;font:inherit}.btn-primary:disabled{opacity:.5}.notice,.scene-summary{padding:1rem;border-radius:8px;background:#f5f5f5;margin-bottom:1rem}.scene-summary{display:grid;gap:.3rem}.scene-summary span{font-size:.72rem;color:#666;text-transform:uppercase}.result-card{background:#fff;border:1px solid #ddd;border-radius:10px;padding:1rem}.result-card h2{margin-top:0}.review-state{color:#9a3412;background:var(--color-warning-bg);border:1px solid #fdba74;border-radius:6px;padding:.55rem .7rem;font-size:.85rem}.result-card img{display:block;max-width:100%;max-height:600px;margin:auto;border-radius:7px}.advanced{margin-top:1.5rem;border:1px solid #ddd;border-radius:8px;padding:1rem}.advanced summary{cursor:pointer;font-weight:600}.advanced-note{color:#666;font-size:.85rem}.prompt-preview{margin-top:1rem}.prompt-preview pre{white-space:pre-wrap;max-height:240px;overflow:auto;background:#f5f5f5;padding:1rem;border-radius:7px;font-size:.78rem}@media(max-width:700px){.page-header{flex-direction:column}.page-header .btn-primary{width:100%}}
 </style>

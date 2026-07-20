@@ -1,0 +1,3 @@
+<template><div class="toast-host" aria-live="polite"><button v-for="item in notices" :key="item.id" class="toast" :class="item.type" @click="dismiss(item.id)">{{item.message}}</button></div></template>
+<script setup lang="ts">const{notices,dismiss}=useNotifications()</script>
+<style scoped>.toast-host{position:fixed;right:1rem;top:1rem;z-index:9999;display:grid;gap:.55rem;max-width:min(420px,calc(100vw - 2rem))}.toast{border:0;border-left:4px solid var(--color-primary);border-radius:6px;padding:.8rem 1rem;background:#fff;color:#222;text-align:left;box-shadow:0 5px 24px #0002}.success{border-color:#2e7d32}.error{border-color:#c62828}.info{border-color:var(--color-primary)}</style>

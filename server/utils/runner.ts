@@ -1,10 +1,29 @@
 import { query } from './db'
 import { getJob, updateJobStatus, updateJobError, addJobEvent, incrementJobAttempts } from './jobs'
 import { callPromptLlm, buildPromptMessages } from './prompt-llm'
-import { submitKieImageJob, getKieTask } from './kie'
+import { parseSceneOutput } from './scene-security'
+import { submitKieImageJob, getKieTask, uploadKieFile } from './kie'
 import { saveFile } from './media-store'
 import { randomUUID } from 'crypto'
 import { join } from 'path'
+import { readFile } from 'fs/promises'
+import { extname } from 'path'
+import { getFilePath, getProjectFilePath } from './media-store'
+import { setActiveStage } from './workflow'
+import { getVideoBinaryIssues, getVideoOutputIssues, getVideoPromptIssues, inspectVideoPreflight, type VideoPreflightIssue } from './video-preflight'
+import { sha256, type PlannedVideoLineage } from './video-lineage'
+import { buildActualProviderRequestSnapshot } from './video-provider-contract'
+import { constrainStoryboardTimeline } from './storyboard-timeline'
+import { compactVideoProviderPrompt } from './video-prompt-assembly'
+import { aspectRatioMatches, formatDimensions, readImageDimensions, readMp4Dimensions, type MediaDimensions, type SupportedAspectRatio } from './media-dimensions'
+import { normalizeSubtitleCues, prepareEstimatedSubtitleCues, validateSubtitleCues } from './subtitle-cues'
+import { getConfig } from './config'
+import { getVideoModelCapability } from './video-capabilities'
+
+const PROMPT_IMAGE_MIME: Record<string, string> = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+  '.webp': 'image/webp', '.gif': 'image/gif',
+}
 
 // Template key mapping for job kinds
 const TEMPLATE_KEY_MAP: Record<string, string> = {
@@ -65,11 +84,57 @@ export async function processPromptJob(jobId: string) {
       payload.references
     )
 
+    // Reference URLs from the browser are not accessible to an external LLM.
+    // Attach project-owned image bytes directly to the user message instead.
+    if (Array.isArray(payload.referenceIds) && payload.referenceIds.length > 0) {
+      const placeholders = payload.referenceIds.map(() => '?').join(',')
+      const refs = await query(
+        `SELECT id, path FROM assets WHERE project_id = ? AND id IN (${placeholders})`,
+        [String(job.project_id || ''), ...payload.referenceIds]
+      )
+      if (refs.rows.length !== payload.referenceIds.length) throw new Error('One or more prompt references are outside the job project')
+
+      const byId = new Map(refs.rows.map((row: any) => [String(row.id), String(row.path || '')]))
+      const imageParts: Array<{ type: 'image_url'; image_url: { url: string; detail: 'high' } }> = []
+      for (const id of payload.referenceIds) {
+        const relativePath = byId.get(String(id)) || ''
+        const mime = PROMPT_IMAGE_MIME[extname(relativePath).toLowerCase()]
+        const filePath = mime && getFilePath(relativePath)
+        if (!filePath) continue
+        const bytes = await readFile(filePath)
+        imageParts.push({ type: 'image_url', image_url: { url: `data:${mime};base64,${bytes.toString('base64')}`, detail: 'high' } })
+      }
+      if (imageParts.length > 0) {
+        const userMessage = messages.find(message => message.role === 'user')!
+        userMessage.content = [{ type: 'text', text: String(userMessage.content) }, ...imageParts]
+      }
+    }
+
     // Call LLM
     const result = await callPromptLlm({
       messages,
       responseFormat: payload.responseFormat,
     })
+
+    const outputText = jobKind === 'prompt_audio_script'
+      ? constrainAudioScript(result.text, Number(payload.targetDuration || 15))
+      : jobKind === 'prompt_storyboard'
+        ? constrainStoryboardTimeline(result.text, payload.storyboardTimeline)
+        : jobKind === 'prompt_video'
+          ? compactVideoProviderPrompt(result.text)
+          : result.text
+
+    if (jobKind === 'prompt_video' && outputText.length < result.text.trim().length) {
+      await addJobEvent(jobId, 'prompt_compacted', { originalLength: result.text.trim().length, finalLength: outputText.length })
+    }
+
+    if (jobKind === 'prompt_video') {
+      const validationIssues = getVideoPromptIssues(outputText, payload.videoPromptContract)
+      if (validationIssues.length) {
+        await addJobEvent(jobId, 'validation_failed', { phase: 'prompt_output', issues: validationIssues })
+        throw new Error(formatVideoValidationError('Prompt video ditolak', validationIssues))
+      }
+    }
 
     // Save to prompt_records
     const recordId = randomUUID()
@@ -81,8 +146,8 @@ export async function processPromptJob(jobId: string) {
         String(job.project_id || ''),
         templateKey,
         templateVersion,
-        JSON.stringify(payload.referenceIds || []),
-        result.text,
+        JSON.stringify(jobKind === 'prompt_video' ? (payload.inputRecordIds || []) : (payload.referenceIds || [])),
+        outputText,
         result.model,
         result.provider,
       ]
@@ -91,26 +156,27 @@ export async function processPromptJob(jobId: string) {
     // If this is a scene job, parse and save to scenes table
     if (jobKind === 'prompt_scene') {
       try {
-        const sceneData = JSON.parse(result.text)
+        const sceneData = parseSceneOutput(result.text)
         const sceneId = randomUUID()
         await query(
           `INSERT INTO scenes (id, project_id, concept, timeline, dialogue, hooks, ending, production_notes, selected, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'), datetime('now'))`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'))`,
           [
             sceneId,
             String(job.project_id || ''),
             sceneData.concept || '',
             JSON.stringify(sceneData.timeline || []),
             sceneData.dialogue || '',
-            JSON.stringify(sceneData.hook?.options || sceneData.hooks || []),
+            JSON.stringify(sceneData.hooks),
             sceneData.ending || '',
             sceneData.production_notes || '',
           ]
         )
+        await query("UPDATE scenes SET selected = 0, updated_at = datetime('now') WHERE project_id = ? AND id != ?", [String(job.project_id || ''), sceneId])
+        await setActiveStage(String(job.project_id || ''), 'scene', 'scene', sceneId)
         await addJobEvent(jobId, 'scene_created', { sceneId })
       } catch (parseError) {
-        console.error('[runner] Failed to parse scene JSON:', parseError)
-        // Still complete the job, just log the error
+        throw new Error(parseError instanceof Error ? parseError.message : 'Scene provider returned invalid output')
       }
     }
 
@@ -126,15 +192,23 @@ export async function processPromptJob(jobId: string) {
       promptRecordId: recordId,
       model: result.model,
     })
+    await query("UPDATE generation_runs SET status='completed', output_type='prompt', output_id=?, updated_at=datetime('now') WHERE job_id=?", [recordId, jobId])
+    if (jobKind === 'prompt_audio_script') {
+      const run = await query('SELECT id FROM generation_runs WHERE job_id = ? ORDER BY created_at DESC LIMIT 1', [jobId])
+      await setActiveStage(String(job.project_id || ''), 'audio', 'prompt', recordId, String((run.rows[0] as any)?.id || '') || undefined)
+    }
 
-    return { recordId, text: result.text }
+    return { recordId, text: outputText }
 
   } catch (error: any) {
     const errorMessage = error.message || 'Unknown error'
 
-    await updateJobError(jobId, errorMessage)
     await addJobEvent(jobId, 'failed', { error: errorMessage })
+    if (jobKind === 'prompt_video') {
+      await query("UPDATE generation_runs SET status='failed', updated_at=datetime('now') WHERE job_id=?", [jobId])
+    }
     await incrementJobAttempts(jobId)
+    await updateJobError(jobId, errorMessage)
 
     throw error
   }
@@ -146,12 +220,15 @@ export async function processImageJob(jobId: string) {
     throw new Error(`Job ${jobId} not found`)
   }
 
-  await updateJobStatus(jobId, 'running')
-  await addJobEvent(jobId, 'started')
+  const resumingRunningImage = String(job.status) === 'running'
+  if (!resumingRunningImage) {
+    await updateJobStatus(jobId, 'running')
+    await addJobEvent(jobId, 'started')
+  }
 
   try {
     const payload = JSON.parse(String(job.payload || '{}'))
-    const { promptRecordId, referenceAssetIds, imageType } = payload
+    const { promptRecordId, referenceAssetIds, imageType, aspectRatio } = payload
 
     // Get prompt text
     const promptResult = await query(
@@ -170,27 +247,39 @@ export async function processImageJob(jobId: string) {
     if (referenceAssetIds && referenceAssetIds.length > 0) {
       const placeholders = referenceAssetIds.map(() => '?').join(',')
       const refsResult = await query(
-        `SELECT path FROM assets WHERE id IN (${placeholders})`,
-        referenceAssetIds
+        `SELECT path FROM assets WHERE project_id = ? AND id IN (${placeholders})`,
+        [String(job.project_id || ''), ...referenceAssetIds]
       )
+      if (refsResult.rows.length !== referenceAssetIds.length) throw new Error('One or more image references are outside the job project')
       for (const row of refsResult.rows) {
         const path = String((row as any).path || '')
-        if (path) {
-          // Convert relative path to full URL for Kie
-          refUrls.push(`${process.env.APP_BASE_URL || 'http://localhost:3000'}/api/media/${path}`)
-        }
+        const mime = PROMPT_IMAGE_MIME[extname(path).toLowerCase()]
+        const filePath = mime && getFilePath(path)
+        if (filePath) refUrls.push(await uploadKieFile(filePath, mime))
       }
     }
 
-    // Submit to Kie
-    const kieResult = await submitKieImageJob({
-      prompt: promptText,
-      images: refUrls.length > 0 ? refUrls : undefined,
-    })
+    // A dev-server reload or process restart can interrupt polling after Kie has
+    // accepted the task. Resume that provider task instead of submitting (and
+    // charging for) a duplicate generation.
+    const existingMetadata = parseJobMetadata(job.metadata)
+    const resumableTaskId = String(existingMetadata.kieTaskId || '')
+    const canResume = String(job.status) === 'running' && /^[A-Za-z0-9._:-]{1,200}$/.test(resumableTaskId)
+    const kieResult = canResume
+      ? { taskId: resumableTaskId, provider: 'kie' }
+        : await submitKieImageJob({
+          prompt: promptText,
+          images: refUrls.length > 0 ? refUrls : undefined,
+          aspectRatio: imageType === 'storyboard' ? aspectRatio : undefined,
+        })
 
-    // Update job with Kie task ID
-    await updateJobStatus(jobId, 'running', { kieTaskId: kieResult.taskId })
-    await addJobEvent(jobId, 'submitted', { kieTaskId: kieResult.taskId })
+    if (canResume) {
+      await addJobEvent(jobId, 'resumed', { kieTaskId: kieResult.taskId })
+    } else {
+      // Update job with Kie task ID
+      await updateJobStatus(jobId, 'running', { kieTaskId: kieResult.taskId })
+      await addJobEvent(jobId, 'submitted', { kieTaskId: kieResult.taskId })
+    }
 
     // Poll for completion
     let attempts = 0
@@ -205,6 +294,7 @@ export async function processImageJob(jobId: string) {
 
       if (taskStatus.status === 'completed' && taskStatus.outputUrl) {
         let saveResult: any
+        let imageDimensions: MediaDimensions | null = null
         
         // Check if this is a dry run
         if (taskStatus.outputUrl.startsWith('dry-run://')) {
@@ -231,6 +321,12 @@ export async function processImageJob(jobId: string) {
           }
 
           const imageBuffer = Buffer.from(await imageResponse.arrayBuffer())
+          imageDimensions = readImageDimensions(imageBuffer)
+          if (imageType === 'storyboard' && (!imageDimensions || !aspectRatioMatches(imageDimensions, aspectRatio as SupportedAspectRatio))) {
+            const actual = imageDimensions ? formatDimensions(imageDimensions) : 'tidak dapat dibaca'
+            await addJobEvent(jobId, 'validation_failed', { phase: 'storyboard_dimensions', expectedAspectRatio: aspectRatio, actual })
+            throw new Error(`Storyboard provider berukuran ${actual}, bukan format ${String(aspectRatio || 'yang diminta')}.`)
+          }
           const filename = `${imageType || 'generated'}_${Date.now()}.png`
 
           saveResult = await saveFile(
@@ -258,6 +354,8 @@ export async function processImageJob(jobId: string) {
               promptRecordId,
               referenceAssetIds,
               kieTaskId: kieResult.taskId,
+              aspectRatio: imageType === 'storyboard' ? aspectRatio : undefined,
+              dimensions: imageType === 'storyboard' ? imageDimensions : undefined,
             }),
           ]
         )
@@ -272,6 +370,7 @@ export async function processImageJob(jobId: string) {
           assetId,
           kieTaskId: kieResult.taskId,
         })
+        await query("UPDATE generation_runs SET status='needs_review', output_type='asset', output_id=?, updated_at=datetime('now') WHERE job_id=?", [assetId, jobId])
 
         return { assetId, url: saveResult.url }
 
@@ -423,6 +522,7 @@ export async function processAudioJob(jobId: string) {
           assetId,
           duration,
         })
+        await query("UPDATE generation_runs SET status='completed', output_type='asset', output_id=?, updated_at=datetime('now') WHERE job_id=?", [assetId, jobId])
 
         return { assetId, duration, url: saveResult.url }
       } else if (taskStatus.status === 'failed') {
@@ -507,8 +607,9 @@ export async function processAudioFitJob(jobId: string) {
       assetId,
       speedFactor: result.speedFactor,
     })
+    await query("UPDATE generation_runs SET status=?, output_type='asset', output_id=?, updated_at=datetime('now') WHERE job_id=?", [status, assetId, jobId])
 
-    return { assetId, ...result }
+    return { ...result, assetId }
 
   } catch (error: any) {
     const errorMessage = error.message || 'Unknown error'
@@ -530,7 +631,30 @@ export async function processVideoJob(jobId: string) {
 
   try {
     const payload = JSON.parse(String(job.payload || '{}'))
-    const { promptRecordId, referenceAssetIds, fittedAudioAssetId, duration, aspectRatio } = payload
+    const { sceneId, promptRecordId, referenceAssetIds, fittedAudioAssetId, duration, aspectRatio, resolution, model, variationKey } = payload
+    const lineageResult = await query('SELECT planned_input_snapshot FROM generation_runs WHERE job_id = ?', [jobId])
+    let plannedLineage: PlannedVideoLineage | null = null
+    try { plannedLineage = JSON.parse(String((lineageResult.rows[0] as any)?.planned_input_snapshot || 'null')) } catch {}
+    if (!plannedLineage?.prompt?.sha256 || !Array.isArray(plannedLineage.references)) {
+      throw new Error('Planned input lineage video tidak lengkap')
+    }
+
+    const runnerPreflight = await inspectVideoPreflight({
+      projectId: String(job.project_id || ''),
+      sceneId,
+      promptRecordId,
+      referenceAssetIds,
+      fittedAudioAssetId,
+      variationKey,
+      duration,
+      aspectRatio,
+      resolution,
+      model,
+    })
+    if (!runnerPreflight.ready) {
+      await addJobEvent(jobId, 'validation_failed', { phase: 'runner_preflight', issues: runnerPreflight.issues })
+      throw new Error(formatVideoValidationError('Preflight video berubah setelah job dibuat', runnerPreflight.issues))
+    }
 
     // Get video prompt
     const promptResult = await query(
@@ -543,43 +667,75 @@ export async function processVideoJob(jobId: string) {
     }
 
     const promptText = String(promptResult.rows[0].output_text || '')
+    if (sha256(promptText) !== plannedLineage.prompt.sha256) throw new Error('Prompt video berubah setelah planned lineage dicatat')
 
     // Get reference image URLs (ordered by priority)
     const refUrls: string[] = []
     if (referenceAssetIds && referenceAssetIds.length > 0) {
       const placeholders = referenceAssetIds.map(() => '?').join(',')
       const refsResult = await query(
-        `SELECT path FROM assets WHERE id IN (${placeholders})`,
-        referenceAssetIds
+        `SELECT id, path, mime FROM assets WHERE project_id = ? AND id IN (${placeholders})`,
+        [String(job.project_id || ''), ...referenceAssetIds]
       )
-      for (const row of refsResult.rows) {
-        const path = String((row as any).path || '')
-        if (path) {
-          refUrls.push(`${process.env.APP_BASE_URL || 'http://localhost:3000'}/api/media/${path}`)
+      if (refsResult.rows.length !== referenceAssetIds.length) throw new Error('One or more video references are outside the job project')
+      const byId = new Map(refsResult.rows.map((row: any) => [String(row.id), row]))
+      for (const id of referenceAssetIds) {
+        const reference: any = byId.get(String(id))
+        const path = String(reference?.path || '')
+        const mime = String(reference?.mime || '')
+        const filePath = getProjectFilePath(path, String(job.project_id || ''))
+        if (!filePath || !mime.startsWith('image/')) throw new Error(`Video reference ${String(id)} is not a readable project image`)
+        const plannedReference = plannedLineage.references.find(item => item.id === String(id))
+        if (!plannedReference || sha256(await readFile(filePath)) !== plannedReference.sha256) {
+          throw new Error(`Video reference ${String(id)} berubah setelah planned lineage dicatat`)
         }
+        refUrls.push(await uploadKieFile(filePath, mime))
       }
     }
 
-    // Get fitted audio URL if provided
-    let audioUrl: string | undefined
-    if (fittedAudioAssetId) {
-      const audioResult = await query('SELECT path FROM assets WHERE id = ?', [fittedAudioAssetId])
-      if (audioResult.rows.length > 0) {
-        const audioPath = String((audioResult.rows[0] as any).path || '')
-        if (audioPath) {
-          audioUrl = `${process.env.APP_BASE_URL || 'http://localhost:3000'}/api/media/${audioPath}`
-        }
-      }
+    // Resolve the approved fitted audio locally before spending provider cost.
+    const audioResult = fittedAudioAssetId ? await query(
+      "SELECT id, path, metadata FROM assets WHERE id = ? AND project_id = ? AND type = 'audio_fitted'",
+      [fittedAudioAssetId, String(job.project_id || '')],
+    ) : { rows: [] }
+    const fittedAudioRecord = audioResult.rows[0] as any
+    const fittedAudioPath = fittedAudioRecord ? getProjectFilePath(String(fittedAudioRecord.path || ''), String(job.project_id || '')) : null
+    if (fittedAudioRecord && plannedLineage.audio && fittedAudioPath && sha256(await readFile(fittedAudioPath)) !== plannedLineage.audio.sha256) {
+      throw new Error('Fitted audio berubah setelah planned lineage dicatat')
     }
+    let fittedAudioMetadata: any = {}
+    try { fittedAudioMetadata = JSON.parse(String(fittedAudioRecord?.metadata || '{}')) } catch {}
 
     // Submit to Kie video
     const kieResult = await submitKieVideoJob({
       prompt: promptText,
       images: refUrls.length > 0 ? refUrls : undefined,
-      audio: audioUrl,
       duration: duration || 20,
       aspectRatio: aspectRatio || '9:16',
+      resolution: resolution || '480p',
+      model,
     })
+
+    const providerContract = {
+      provider: kieResult.provider,
+      requestedModel: kieResult.requestedModel,
+      normalizedModel: kieResult.normalizedModel,
+      mode: kieResult.mode,
+      modeReason: kieResult.modeReason,
+      taskId: kieResult.taskId,
+      request: buildActualProviderRequestSnapshot(kieResult.requestSnapshot || {}, plannedLineage),
+      response: kieResult.responseSnapshot,
+    }
+    await query(
+      `UPDATE generation_runs SET provider_model=?, provider_mode=?, provider_task_id=?,
+       provider_request_snapshot=?, provider_response_snapshot=?, prompt_checksum=?, reference_checksums=?,
+       audio_source_checksum=?, provider_submitted_at=datetime('now'), updated_at=datetime('now') WHERE job_id=?`,
+      [kieResult.normalizedModel || null, kieResult.mode || null, kieResult.taskId,
+       JSON.stringify(providerContract.request), JSON.stringify(kieResult.responseSnapshot || {}), plannedLineage.prompt.sha256,
+       JSON.stringify(plannedLineage.references.map(reference => ({ id: reference.id, sha256: reference.sha256 }))),
+       plannedLineage.audio?.sha256 || null, jobId],
+    )
+    await addJobEvent(jobId, 'provider_submitted', providerContract)
 
     // Update job with Kie task ID
     await updateJobStatus(jobId, 'running', { kieTaskId: kieResult.taskId })
@@ -597,7 +753,13 @@ export async function processVideoJob(jobId: string) {
       const taskStatus = await getKieTask(kieResult.taskId)
 
       if (taskStatus.status === 'completed' && taskStatus.outputUrl) {
+        await addJobEvent(jobId, 'provider_completed', { response: taskStatus.responseSnapshot || {}, taskId: kieResult.taskId })
         let saveResult: any
+        let audioVerification: any
+        let videoDimensions: MediaDimensions | null = null
+        let providerOutputChecksum = ''
+        let finalOutputChecksum = ''
+        let aspectRatioTolerance: number | null = null
         
         // Check if this is a dry run
         if (taskStatus.outputUrl.startsWith('dry-run://')) {
@@ -615,14 +777,57 @@ export async function processVideoJob(jobId: string) {
             mime: 'video/mp4',
             size: 1024,
           }
+          const placeholderPath = getFilePath(placeholder.path)
+          if (placeholderPath) providerOutputChecksum = finalOutputChecksum = sha256(await readFile(placeholderPath))
+          audioVerification = {
+            verified: false,
+            strategy: 'dry_run_provider_audio_simulation',
+            sourceFittedAudioAssetId: fittedAudioAssetId,
+            targetDuration: duration,
+          }
         } else {
           // Download and save the video
-          const videoResponse = await fetch(taskStatus.outputUrl)
+          const videoResponse = await fetch(taskStatus.outputUrl, { redirect: 'error' })
           if (!videoResponse.ok) {
             throw new Error(`Failed to download video: ${videoResponse.status}`)
           }
+          const outputContentType = String(videoResponse.headers.get('content-type') || '').split(';')[0]!.trim().toLowerCase()
+          const genericBinaryTypes = new Set(['', 'application/octet-stream', 'binary/octet-stream'])
+          if (outputContentType !== 'video/mp4' && !genericBinaryTypes.has(outputContentType)) {
+            throw new Error(`Provider output content type is not video/mp4: ${outputContentType}`)
+          }
+          if (!outputContentType) await addJobEvent(jobId, 'provider_output_header_missing', { header: 'content-type', verification: 'mp4_binary_signature_required' })
+          const outputLength = Number(videoResponse.headers.get('content-length') || 0)
+          if (Number.isFinite(outputLength) && outputLength > 20 * 1024 * 1024) throw new Error('Provider video exceeds the 20MB storage limit')
 
           const videoBuffer = Buffer.from(await videoResponse.arrayBuffer())
+          if (videoBuffer.length > 20 * 1024 * 1024) throw new Error('Provider video exceeds the 20MB storage limit')
+          providerOutputChecksum = sha256(videoBuffer)
+          const binaryIssues = getVideoBinaryIssues(videoBuffer)
+          if (binaryIssues.length) {
+            await addJobEvent(jobId, 'validation_failed', { phase: 'provider_output_binary', issues: binaryIssues })
+            throw new Error(formatVideoValidationError('Output video provider ditolak', binaryIssues))
+          }
+          videoDimensions = readMp4Dimensions(videoBuffer)
+          const outputResolution = resolution === '720p' ? '720p' : '480p'
+          const outputCapability = getVideoModelCapability(String(kieResult.normalizedModel || model || ''), refUrls.length > 0)
+          aspectRatioTolerance = outputCapability.aspectRatioTolerance[outputResolution]
+          if (!videoDimensions || !aspectRatioMatches(videoDimensions, aspectRatio as SupportedAspectRatio, aspectRatioTolerance)) {
+            const actual = videoDimensions ? formatDimensions(videoDimensions) : 'tidak dapat dibaca'
+            const dimensionIssues = [{ key: 'video_aspect_ratio_mismatch', message: `Output provider berukuran ${actual}, bukan format ${String(aspectRatio || 'yang diminta')}.` }]
+            await addJobEvent(jobId, 'validation_failed', { phase: 'provider_output_dimensions', expectedAspectRatio: aspectRatio, actual, tolerance: aspectRatioTolerance, model: outputCapability.model, resolution: outputResolution, issues: dimensionIssues })
+            throw new Error(formatVideoValidationError('Output video provider ditolak', dimensionIssues))
+          }
+          audioVerification = {
+            verified: true,
+            strategy: 'provider_generated_audio',
+            sourceFittedAudioAssetId: null,
+            sourceRawAudioAssetId: null,
+            referenceScriptAssetId: fittedAudioAssetId,
+            targetDuration: Number(duration || 20),
+          }
+          finalOutputChecksum = providerOutputChecksum
+          await addJobEvent(jobId, 'provider_audio_preserved', audioVerification)
           const filename = `video_${Date.now()}.mp4`
 
           saveResult = await saveFile(
@@ -631,6 +836,12 @@ export async function processVideoJob(jobId: string) {
             'video/mp4',
             String(job.project_id || '')
           )
+        }
+
+        const outputIssues = getVideoOutputIssues(saveResult)
+        if (outputIssues.length) {
+          await addJobEvent(jobId, 'validation_failed', { phase: 'saved_output_contract', issues: outputIssues })
+          throw new Error(formatVideoValidationError('Output video gagal verifikasi kontrak', outputIssues))
         }
 
         const assetId = saveResult.id
@@ -652,7 +863,18 @@ export async function processVideoJob(jobId: string) {
               fittedAudioAssetId,
               duration,
               aspectRatio,
+              resolution: resolution || '480p',
               kieTaskId: kieResult.taskId,
+              sourceFittedAudioAssetId: fittedAudioAssetId,
+              sourceRawAudioAssetId: fittedAudioMetadata.rawAudioAssetId || null,
+              audioVerification,
+              providerContract: {
+                ...providerContract,
+                response: taskStatus.responseSnapshot || providerContract.response,
+              },
+              dimensions: videoDimensions,
+              aspectRatioVerified: Boolean(videoDimensions),
+              aspectRatioTolerance,
             }),
           ]
         )
@@ -667,9 +889,15 @@ export async function processVideoJob(jobId: string) {
           assetId,
           kieTaskId: kieResult.taskId,
         })
+        await query("UPDATE generation_runs SET status='needs_review', output_type='asset', output_id=?, updated_at=datetime('now') WHERE job_id=?", [assetId, jobId])
+        await query(
+          `UPDATE generation_runs SET provider_output_checksum=?, output_checksum=?, lineage_completed_at=datetime('now'), updated_at=datetime('now') WHERE job_id=?`,
+          [providerOutputChecksum || null, finalOutputChecksum || null, jobId],
+        )
 
         return { assetId, url: saveResult.url }
       } else if (taskStatus.status === 'failed') {
+        await addJobEvent(jobId, 'provider_failed', { response: taskStatus.responseSnapshot || {}, taskId: kieResult.taskId })
         throw new Error(`Kie video task failed: ${taskStatus.error || 'Unknown error'}`)
       }
 
@@ -683,19 +911,96 @@ export async function processVideoJob(jobId: string) {
 
   } catch (error: any) {
     const errorMessage = error.message || 'Unknown error'
-    await updateJobError(jobId, errorMessage)
     await addJobEvent(jobId, 'failed', { error: errorMessage })
+    await query("UPDATE generation_runs SET status='failed', updated_at=datetime('now') WHERE job_id=?", [jobId])
     await incrementJobAttempts(jobId)
+    await updateJobError(jobId, errorMessage)
     throw error
   }
 }
 
+function formatVideoValidationError(prefix: string, issues: VideoPreflightIssue[]) {
+  return `${prefix}: ${issues.map(issue => issue.message).join(' ')}`
+}
+
+export async function processPublishRenderJob(jobId: string) {
+  const job = await getJob(jobId)
+  if (!job) throw new Error(`Job ${jobId} not found`)
+  await updateJobStatus(jobId, 'running'); await addJobEvent(jobId, 'started')
+  try {
+    const payload = JSON.parse(String(job.payload || '{}'))
+    const packResult = await query('SELECT * FROM publish_packs WHERE id=? AND project_id=? AND invalidated_at IS NULL', [payload.packId, String(job.project_id)])
+    if (!packResult.rows.length) throw new Error('Publish pack not found')
+    const pack: any = packResult.rows[0]; const config = JSON.parse(String(pack.config || '{}')); const existingArtifacts = JSON.parse(String(pack.artifacts || '[]'))
+    const sourceResult = await query("SELECT path,metadata FROM assets WHERE id=? AND project_id=? AND type='video'", [pack.video_asset_id, String(job.project_id)])
+    if (!sourceResult.rows.length) throw new Error('Approved source video not found')
+    const inputPath = getFilePath(String((sourceResult.rows[0] as any).path)); if (!inputPath) throw new Error('Source video file missing')
+    let sourceMetadata: any = {}; try { sourceMetadata = JSON.parse(String((sourceResult.rows[0] as any).metadata || '{}')) } catch {}
+    const durationResult = await query('SELECT duration FROM projects WHERE id=?', [String(job.project_id)])
+    const subtitleDuration = Number(config.duration || sourceMetadata.duration || (durationResult.rows[0] as any)?.duration || 0)
+    if (!normalizeSubtitleCues(config.subtitleCues).length && String(config.subtitle || '').trim()) {
+      const migrated = prepareEstimatedSubtitleCues(String(config.subtitle), subtitleDuration)
+      config.subtitleCues = migrated.cues; config.subtitleTimingSource = migrated.timingSource; config.subtitleMigratedFromLegacyLines = true
+    }
+    const subtitleIssues = validateSubtitleCues(normalizeSubtitleCues(config.subtitleCues), subtitleDuration, { burnSubtitles: Boolean(config.burnSubtitles), cta: String(config.cta || '') })
+    if (subtitleIssues.length) throw new Error(`Subtitle publish tidak valid: ${subtitleIssues.map(issue => issue.message).join(' ')}`)
+    if (config.logoAssetId) { const r = await query("SELECT path FROM assets WHERE id=? AND project_id=? AND mime LIKE 'image/%'", [config.logoAssetId, String(job.project_id)]); config.logoPath = r.rows.length ? getFilePath(String((r.rows[0] as any).path)) : null }
+    if (config.coverAssetId) { const r = await query("SELECT path FROM assets WHERE id=? AND project_id=? AND mime LIKE 'image/%'", [config.coverAssetId, String(job.project_id)]); config.coverPath = r.rows.length ? getFilePath(String((r.rows[0] as any).path)) : null }
+    const assArtifact = existingArtifacts.find((artifact: any) => String(artifact.filename || '').endsWith('.ass'))
+    if (assArtifact?.url) config.subtitleAssPath = getFilePath(String(assArtifact.url).replace(/^\/api\/media\//, ''))
+    const identity = await query(`SELECT p.name AS project_name, cv.name AS variation_name FROM projects p LEFT JOIN campaign_variations cv ON cv.id=? AND cv.project_id=p.id WHERE p.id=?`, [pack.variation_id || null, String(job.project_id)])
+    const filename = `${publishBaseName((identity.rows[0] as any)?.project_name, (identity.rows[0] as any)?.variation_name, pack.preset, pack.id)}.mp4`
+    const relativePath = `${String(job.project_id)}/publish/${String(pack.id)}/${filename}`
+    const outputPath = join(process.cwd(), 'storage', 'media', relativePath)
+    const render = renderPublishVideo(inputPath, outputPath, config)
+    const assetId = randomUUID()
+    await query("INSERT INTO assets(id,project_id,type,role,path,filename,mime,size,metadata,created_at) VALUES(?,?,'video','publish_render',?,?, 'video/mp4',?,?,datetime('now'))", [assetId, String(job.project_id), relativePath, filename, render.size, JSON.stringify({ publishPackId: pack.id, sourceVideoAssetId: pack.video_asset_id, preset: pack.preset, width: render.width, height: render.height, subtitleCueCount: render.subtitleCueCount, subtitleTimingSource: config.subtitleTimingSource, burnSubtitles: Boolean(config.burnSubtitles) })])
+    const coverId = randomUUID(); const coverRelativePath = `${relativePath}.cover.jpg`; const coverFilename = `${filename}.cover.jpg`
+    await query("INSERT INTO assets(id,project_id,type,role,path,filename,mime,size,metadata,created_at) VALUES(?,?,'generated','publish_cover',?,?,'image/jpeg',?,?,datetime('now'))", [coverId, String(job.project_id), coverRelativePath, coverFilename, render.coverSize, JSON.stringify({ publishPackId: pack.id, sourceVideoAssetId: pack.video_asset_id, selectedCoverAssetId: config.coverAssetId || null })])
+    const artifacts = existingArtifacts; artifacts.push({ filename, mime: 'video/mp4', url: `/api/media/${relativePath}`, assetId }, { filename: coverFilename, mime: 'image/jpeg', url: `/api/media/${coverRelativePath}`, assetId: coverId })
+    await query('UPDATE publish_packs SET artifacts=? WHERE id=?', [JSON.stringify(artifacts), pack.id])
+    await updateJobStatus(jobId, 'completed', { assetId, coverAssetId: coverId, publishPackId: pack.id }); await addJobEvent(jobId, 'completed', { assetId, coverAssetId: coverId, publishPackId: pack.id })
+    await query("UPDATE generation_runs SET status='completed',output_type='asset',output_id=?,updated_at=datetime('now') WHERE job_id=?", [assetId, jobId])
+    return { assetId }
+  } catch (error: any) {
+    await updateJobError(jobId, error.message || 'Publish render failed'); await addJobEvent(jobId, 'failed', { error: error.message }); throw error
+  }
+}
+
 // Poll for queued jobs and process them
+export async function failStalePromptJobs() {
+  const staleAfterSeconds = getConfig().promptLlmTimeoutSeconds + 30
+  const stale = await query(
+    `SELECT id FROM jobs
+     WHERE status = 'running' AND kind LIKE 'prompt_%'
+       AND updated_at <= datetime('now', ?)`,
+    [`-${staleAfterSeconds} seconds`],
+  )
+
+  for (const row of stale.rows as any[]) {
+    const jobId = String(row.id)
+    const error = `Prompt job dihentikan karena tidak selesai dalam ${staleAfterSeconds} detik. Silakan coba lagi.`
+    await updateJobError(jobId, error)
+    await query("UPDATE generation_runs SET status='failed', updated_at=datetime('now') WHERE job_id=?", [jobId])
+    await incrementJobAttempts(jobId)
+    await addJobEvent(jobId, 'failed', { error, reason: 'stale_prompt_timeout' })
+  }
+
+  return stale.rows.length
+}
+
 export async function runJobPoller() {
   try {
-    // Get queued jobs
+    await failStalePromptJobs()
+
+    // Resume interrupted image polling first, then process newly queued work.
+    // pollInFlight in the Nitro plugin prevents this query from claiming the
+    // image job while its original processImageJob call is still active.
     const result = await query(
-      `SELECT id, kind FROM jobs WHERE status = 'queued' ORDER BY created_at ASC LIMIT 1`
+      `SELECT id, kind FROM jobs
+       WHERE (status = 'running' AND kind = 'image') OR status = 'queued'
+       ORDER BY CASE WHEN status = 'running' THEN 0 ELSE 1 END, created_at ASC
+       LIMIT 1`
     )
 
     if (result.rows.length === 0) {
@@ -719,9 +1024,22 @@ export async function runJobPoller() {
       await processAudioFitJob(jobId)
     } else if (kind === 'video') {
       await processVideoJob(jobId)
+    } else if (kind === 'publish_render') {
+      await processPublishRenderJob(jobId)
     }
 
   } catch (error) {
     console.error('[runner] Job processing error:', error)
+  }
+}
+
+function parseJobMetadata(value: unknown): Record<string, any> {
+  if (!value) return {}
+  if (typeof value === 'object') return value as Record<string, any>
+  try {
+    const parsed = JSON.parse(String(value))
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
   }
 }

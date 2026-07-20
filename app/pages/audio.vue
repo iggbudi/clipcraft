@@ -1,117 +1,74 @@
 <template>
   <div class="audio-page">
-    <h1>Audio Studio</h1>
-    <p>Audio script, raw audio, fitted audio workflow.</p>
+    <h1>Naskah Suara</h1><p>Buat, edit, dan simpan naskah dialog untuk audio bawaan video.</p>
 
     <section class="section">
-      <h2>1. Audio Script</h2>
+      <h2>1. Naskah Suara</h2>
       <div v-if="scenes.length > 0" class="form-group">
-        <label>Select Scene</label>
+        <label>Pilih Scene</label>
         <select v-model="selectedSceneId" class="select">
-          <option value="">-- Select a scene --</option>
+          <option value="">-- Pilih scene --</option>
           <option v-for="scene in scenes" :key="scene.id" :value="scene.id">
-            {{ scene.concept || 'Untitled' }}
+            {{ scene.concept || 'Tanpa judul' }}
           </option>
         </select>
       </div>
 
       <button
         class="btn-primary"
-        :disabled="!selectedSceneId || generatingScript"
+        :disabled="!stageAllowed || !selectedSceneId || generatingScript"
         @click="generateAudioScript"
       >
-        {{ generatingScript ? 'Generating...' : 'Generate Audio Script' }}
+        {{ generatingScript ? 'Membuat naskah Audio...' : 'Buat Naskah Suara' }}
       </button>
+      <p v-if="!stageAllowed" class="warning" role="status">{{ stageBlocker }}</p>
 
       <div v-if="audioScript" class="script-preview">
-        <h3>Generated Script</h3>
-        <pre>{{ audioScript.output_text }}</pre>
-        <div class="meta">
-          <span>Model: {{ audioScript.model }}</span>
-          <span>Provider: {{ audioScript.provider }}</span>
+        <h3>Edit Naskah Suara</h3>
+        <textarea v-model="editableScript" rows="7" maxlength="8000" aria-label="Naskah suara"></textarea>
+        <div class="script-actions">
+          <span :class="{ warningText: scriptWordCount > scriptMaxWords }">{{ scriptWordCount }}/{{ scriptMaxWords }} kata untuk {{ targetDuration }} detik</span>
+          <button class="btn-secondary" :disabled="savingScript || !scriptDirty || !editableScript.trim() || scriptWordCount > scriptMaxWords" @click="saveAudioScript">{{ savingScript ? 'Menyimpan...' : 'Simpan Naskah' }}</button>
         </div>
+        <p v-if="scriptSaveMessage" class="progress-note" role="status">{{ scriptSaveMessage }}</p>
+        <AdvancedDetails :entries="[{ label: 'Model', value: audioScript.model }, { label: 'Provider', value: audioScript.provider }]" />
       </div>
     </section>
 
-    <section v-if="audioScript" class="section">
-      <h2>2. Raw Audio</h2>
-      <div class="form-group">
-        <label>Voice</label>
-        <select v-model="voice" class="select">
-        <option value="alloy">Rachel - female neutral</option>
-        <option value="nova">Bella - female soft</option>
-        <option value="echo">Adam - male narrator</option>
-        <option value="fable">Antoni - male warm</option>
-        <option value="onyx">Arnold - male deep</option>
-        <option value="shimmer">Elli - female young</option>
-        </select>
-      </div>
-
-      <button class="btn-primary" :disabled="generatingAudio" @click="generateAudio">
-        {{ generatingAudio ? 'Generating...' : 'Generate Audio' }}
-      </button>
-
-      <div v-if="rawAudio" class="audio-preview">
-        <h3>Raw Audio</h3>
-        <audio controls :src="rawAudio.url"></audio>
-        <div class="meta">
-          <span>Duration: {{ formatSeconds(rawAudio.metadata?.duration) }}</span>
-          <span>Filename: {{ rawAudio.filename }}</span>
-        </div>
-      </div>
-    </section>
-
-    <section v-if="rawAudio" class="section">
-      <h2>3. Fit Audio Duration</h2>
-      <div class="form-row">
-        <div class="form-group">
-          <label>Target Duration (seconds)</label>
-          <input v-model.number="targetDuration" type="number" min="1" max="120" />
-        </div>
-        <div class="form-group">
-          <label>Current Duration</label>
-          <input :value="formatSeconds(rawAudio.metadata?.duration)" disabled />
-        </div>
-      </div>
-
-      <button class="btn-primary" :disabled="fittingAudio" @click="fitAudio">
-        {{ fittingAudio ? 'Fitting...' : 'Fit Duration' }}
-      </button>
-
-      <div v-if="fittedAudio" class="audio-preview">
-        <h3>Fitted Audio</h3>
-        <audio controls :src="fittedAudio.url"></audio>
-        <div class="meta">
-          <span>Original: {{ formatSeconds(fittedAudio.metadata?.originalDuration) }}</span>
-          <span>Fitted: {{ formatSeconds(fittedAudio.metadata?.fittedDuration) }}</span>
-          <span>Speed: {{ fittedAudio.metadata?.speedFactor?.toFixed(2) || '?' }}x</span>
-        </div>
-        <div v-if="fittedAudio.metadata?.needsReview" class="warning">
-          {{ fittedAudio.metadata.reviewReason || 'Speed factor extreme. Please review.' }}
-        </div>
-        <div class="actions">
-          <button class="btn-success" @click="approve">Approve</button>
-          <button class="btn-danger" @click="reject">Reject</button>
-        </div>
-      </div>
-    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 const projectId = ref('')
+const { allowed: stageAllowed, blocker: stageBlocker, refresh: refreshStageGate } = usePipelineGate(projectId, 'audio')
 const scenes = ref<any[]>([])
 const selectedSceneId = ref('')
 const audioScript = ref<any>(null)
+const editableScript = ref('')
+const savedScriptText = ref('')
+const savingScript = ref(false)
+const scriptSaveMessage = ref('')
 const rawAudio = ref<any>(null)
 const fittedAudio = ref<any>(null)
-const voice = ref('alloy')
+const voice = ref('hpp4J3VqNfWAUOO0d1Us')
 const targetDuration = ref(20)
 const generatingScript = ref(false)
 const generatingAudio = ref(false)
 const fittingAudio = ref(false)
+const fitJobId = ref('')
+const { trackJob } = useJobTracker()
+const scriptWordCount = computed(() => editableScript.value.trim().split(/\s+/).filter(Boolean).length)
+const scriptMaxWords = computed(() => Math.floor(Math.max(1, Number(targetDuration.value) || 15) * 2.25))
+const scriptDirty = computed(() => editableScript.value.trim() !== savedScriptText.value.trim())
+
+function selectAudioScript(script: any) {
+  audioScript.value = script
+  editableScript.value = String(script?.output_text || '')
+  savedScriptText.value = editableScript.value
+  scriptSaveMessage.value = ''
+}
 
 async function fetchScenes() {
   if (!projectId.value) return
@@ -126,40 +83,66 @@ async function fetchScenes() {
   }
 }
 
+async function fetchProjectDuration() {
+  if (!projectId.value) return
+  try {
+    const pipeline = await $fetch<any>(`/api/projects/${projectId.value}/pipeline`)
+    const duration = Number(pipeline.project?.duration)
+    if (Number.isFinite(duration) && duration > 0) targetDuration.value = duration
+  } catch (e) { console.error('Failed to fetch project duration:', e) }
+}
+
 async function fetchLatestAudioScript() {
   if (!projectId.value) return
 
   try {
-    const data = await $fetch<any[]>(`/api/prompt-records?projectId=${projectId.value}`)
+    const data = await $fetch<any[]>(`/api/prompt-records?projectId=${projectId.value}&activeStage=audio`)
     const scripts = data.filter(prompt => prompt.template_key === 'audio_script_v1')
-    if (scripts.length > 0) audioScript.value = scripts[0]
+    if (scripts.length > 0) selectAudioScript(scripts.find(prompt => prompt.is_active) || scripts[0])
   } catch (e) {
     console.error('Failed to fetch audio scripts:', e)
   }
+}
+
+async function saveAudioScript() {
+  if (!audioScript.value || !scriptDirty.value || savingScript.value) return
+  savingScript.value = true
+  scriptSaveMessage.value = ''
+  try {
+    const saved = await $fetch<any>('/api/audio/script-edit', { method: 'POST', body: { projectId: projectId.value, sourcePromptRecordId: audioScript.value.id, outputText: editableScript.value } })
+    selectAudioScript(saved)
+    scriptSaveMessage.value = 'Naskah tersimpan dan akan digunakan sebagai dialog video.'
+  } catch (e: any) {
+    scriptSaveMessage.value = 'Gagal menyimpan naskah: ' + getRequestErrorMessage(e)
+  } finally { savingScript.value = false }
 }
 
 async function fetchLatestAudioAssets() {
   if (!projectId.value) return
 
   try {
-    const assets = await $fetch<any[]>(`/api/assets?projectId=${projectId.value}`)
+    const assets = await $fetch<any[]>(`/api/assets?projectId=${projectId.value}&activeStage=audio`)
     const normalized = assets.map(asset => ({
       ...asset,
       metadata: safeJsonParse(asset.metadata, {}),
     }))
 
     rawAudio.value = normalized.find(asset => asset.type === 'audio_raw') || rawAudio.value
-    fittedAudio.value = normalized.find(asset => asset.type === 'audio_fitted') || fittedAudio.value
+    const fitted = normalized.filter(asset => asset.type === 'audio_fitted')
+    fittedAudio.value = fitted.find(asset => asset.is_active) || fitted[0] || fittedAudio.value
   } catch (e) {
     console.error('Failed to fetch audio assets:', e)
   }
 }
 
 async function generateAudioScript() {
-  if (!selectedSceneId.value) return
+  if (!selectedSceneId.value || generatingScript.value) return
 
   generatingScript.value = true
   try {
+    await refreshStageGate()
+    if (!stageAllowed.value) throw new Error(stageBlocker.value)
+
     const result = await $fetch<any>('/api/audio/script', {
       method: 'POST',
       body: {
@@ -172,17 +155,33 @@ async function generateAudioScript() {
       throw new Error('Audio script endpoint did not return a jobId')
     }
 
-    await pollJob(result.jobId)
-    await fetchLatestAudioScript()
+    trackJob(result.jobId,{
+      completed:async()=>{
+        try { await fetchLatestAudioScript() } finally { generatingScript.value=false }
+      },
+      failed:()=>{ generatingScript.value=false },
+    })
   } catch (e: any) {
-    alert('Failed to generate audio script: ' + e.message)
-  } finally {
     generatingScript.value = false
+    alert('Gagal membuat naskah audio: ' + getRequestErrorMessage(e))
   }
 }
 
+function getRequestErrorMessage(error: any) {
+  const missing = error?.data?.data?.missing
+  if (Array.isArray(missing) && missing.length) {
+    return `Setujui tahap ${missing.join(', ')} terlebih dahulu.`
+  }
+  return error?.data?.message || error?.statusMessage || error?.message || 'Terjadi kesalahan yang tidak diketahui.'
+}
+
 async function generateAudio() {
-  if (!audioScript.value) return
+  if (!audioScript.value || generatingAudio.value) return
+
+  if (scriptDirty.value) {
+    alert('Simpan perubahan naskah terlebih dahulu sebelum membuat audio.')
+    return
+  }
 
   generatingAudio.value = true
   try {
@@ -199,16 +198,17 @@ async function generateAudio() {
       throw new Error('Audio generate endpoint did not return a jobId')
     }
 
-    const job = await pollJob(result.jobId)
-    if (job.result_asset_id) {
-      rawAudio.value = normalizeAsset(await $fetch<any>(`/api/assets/${job.result_asset_id}`))
-    } else {
-      await fetchLatestAudioAssets()
-    }
+    trackJob(result.jobId,{
+      completed:async(job)=>{
+        if(job.result_asset_id) rawAudio.value=normalizeAsset(await $fetch<any>(`/api/assets/${job.result_asset_id}`))
+        else await fetchLatestAudioAssets()
+        generatingAudio.value=false
+      },
+      failed:()=>{generatingAudio.value=false},
+    })
   } catch (e: any) {
-    alert('Failed to generate audio: ' + e.message)
-  } finally {
     generatingAudio.value = false
+    alert('Gagal membuat audio: ' + e.message)
   }
 }
 
@@ -225,19 +225,16 @@ async function fitAudio() {
         targetDuration: targetDuration.value,
       },
     })
+    fitJobId.value = result.jobId
 
     if (!result?.jobId) {
       throw new Error('Audio fit endpoint did not return a jobId')
     }
 
-    const job = await pollJob(result.jobId)
-    if (job.result_asset_id) {
-      fittedAudio.value = normalizeAsset(await $fetch<any>(`/api/assets/${job.result_asset_id}`))
-    } else {
-      await fetchLatestAudioAssets()
-    }
+    fittingAudio.value=false
+    trackJob(result.jobId,{completed:async(job)=>{if(job.result_asset_id)fittedAudio.value=normalizeAsset(await $fetch<any>(`/api/assets/${job.result_asset_id}`));else await fetchLatestAudioAssets()}})
   } catch (e: any) {
-    alert('Failed to fit audio: ' + e.message)
+    alert('Gagal menyesuaikan durasi audio: ' + e.message)
   } finally {
     fittingAudio.value = false
   }
@@ -268,11 +265,11 @@ async function approve() {
     const jobs = await $fetch<any[]>(`/api/jobs?projectId=${projectId.value}`)
     const fitJob = jobs.find(job => job.kind === 'audio_fit' && job.result_asset_id === fittedAudio.value.id)
     if (fitJob) {
-      await $fetch(`/api/reviews/${fitJob.id}/approve`, { method: 'POST' })
-      alert('Audio approved!')
+      await $fetch(`/api/reviews/${fitJob.id}/approve`, { method: 'POST', body: { projectId: projectId.value } })
+      alert('Audio disetujui!')
     }
   } catch (e: any) {
-    alert('Failed to approve: ' + e.message)
+    alert('Gagal menyetujui: ' + e.message)
   }
 }
 
@@ -283,11 +280,11 @@ async function reject() {
     const jobs = await $fetch<any[]>(`/api/jobs?projectId=${projectId.value}`)
     const fitJob = jobs.find(job => job.kind === 'audio_fit' && job.result_asset_id === fittedAudio.value.id)
     if (fitJob) {
-      await $fetch(`/api/reviews/${fitJob.id}/reject`, { method: 'POST' })
-      alert('Audio rejected')
+      await $fetch(`/api/reviews/${fitJob.id}/reject`, { method: 'POST', body: { projectId: projectId.value } })
+      alert('Audio ditolak')
     }
   } catch (e: any) {
-    alert('Failed to reject: ' + e.message)
+    alert('Gagal menolak: ' + e.message)
   }
 }
 
@@ -313,6 +310,7 @@ function formatSeconds(value: number | undefined) {
 
 onMounted(() => {
   projectId.value = localStorage.getItem('clipcraft_selected_project') || ''
+  fetchProjectDuration()
   fetchScenes()
   fetchLatestAudioScript()
   fetchLatestAudioAssets()
@@ -387,6 +385,7 @@ onMounted(() => {
   line-height: 1.5;
   font-size: 0.875rem;
 }
+.script-preview textarea{width:100%;box-sizing:border-box;padding:.75rem;border:1px solid #bbb;border-radius:6px;font:inherit;line-height:1.5;resize:vertical}.script-actions{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-top:.65rem}.btn-secondary{border:1px solid var(--color-primary);background:#fff;color:var(--color-primary);padding:.55rem .8rem;border-radius:6px;cursor:pointer}.btn-secondary:disabled{opacity:.45;cursor:not-allowed}.warningText{color:#b91c1c;font-weight:600}
 
 .audio-preview audio {
   width: 100%;
@@ -430,7 +429,29 @@ onMounted(() => {
 }
 
 .btn-primary {
-  background: #1976d2;
+  background: var(--color-primary);
+}
+
+.spinner {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-right: 0.45rem;
+  border: 2px solid rgb(255 255 255 / 45%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  vertical-align: -0.12rem;
+  animation: spin 0.75s linear infinite;
+}
+
+.progress-note {
+  margin: 0.65rem 0 0;
+  color: #555;
+  font-size: 0.875rem;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
 .btn-primary:disabled {

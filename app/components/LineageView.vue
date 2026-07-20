@@ -79,7 +79,7 @@ function navigateTo(node: LineageNode) {
 
 .node.active {
   background: #e3f2fd;
-  border-color: #1976d2;
+  border-color: var(--color-primary);
 }
 
 .node.clickable {

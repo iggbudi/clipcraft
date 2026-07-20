@@ -60,7 +60,7 @@ Generate a complete UGC ad scene concept based on the provided character, produc
     { "beat": 4, "time": "15-20s", "action": "Final result shot, actor smiles, product prominent in frame" }
   ],
   "dialogue": "Okay so I need to tell you about this because I literally cannot keep it to myself anymore. [holds up product] This is the only thing that's actually made a difference. Watch — [applies] — see? Instant glow. Link in bio, trust me on this one.",
-  "ending": "Actor gives final smile, product held at chest height, text overlay: 'Link in bio ✨'",
+  "ending": "Actor gives final smile and holds the product at chest height, leaving clean space for a deterministic CTA overlay added after generation.",
   "production_notes": "Use natural lighting, handheld feel, slight camera movement for authenticity. Keep transitions snappy. Product should be in focus during application."
 }
 ```

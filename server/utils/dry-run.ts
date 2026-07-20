@@ -26,7 +26,7 @@ const MOCK_PROMPTS: Record<string, string> = {
       { "beat": 4, "time": "15-20s", "action": "Final result shot, actor smiles, product prominent in frame" }
     ],
     "dialogue": "Okay so I need to tell you about this because I literally cannot keep it to myself anymore. [holds up product] This is the only thing that's actually made a difference. Watch — [applies] — see? Instant glow. Link in bio, trust me on this one.",
-    "ending": "Actor gives final smile, product held at chest height, text overlay: 'Link in bio ✨'",
+    "ending": "Actor gives final smile and holds the product at chest height, leaving clean space for ClipCraft's deterministic CTA overlay.",
     "production_notes": "Use natural lighting, handheld feel, slight camera movement for authenticity. Keep transitions snappy. Product should be in focus during application. [DRY RUN MOCK]"
   }`,
 
@@ -59,8 +59,19 @@ UGC style: handheld camera, natural bathroom lighting, authentic and casual. Ver
 [NEGATIVE]
 No text overlays, no watermarks, no unrealistic skin smoothing. [DRY RUN MOCK]`,
 
-  'seedance2_video_prompt_v1': `[SCENE]
-A young woman discovers her secret skincare product in her modern bathroom, applies it with delight, and reveals glowing skin to the camera. [DRY RUN MOCK]
+  'publish_draft_v1': `{
+    "caption": "Saatnya membuat konten promosi terasa lebih ringan dan tetap konsisten dengan identitas brand. Gunakan alur yang sudah disiapkan, tinjau hasilnya, lalu publikasikan ke kanal utama Anda. [DRY RUN MOCK]",
+    "hashtags": ["KontenVideo", "IklanDigital", "BisnisIndonesia"],
+    "cta": "Coba sekarang",
+    "endCardText": "Mulai hari ini",
+    "preset": "9:16"
+  }`,
+
+  'seedance2_video_prompt_v1': `[BRIEF]
+Dry-run campaign for a HYDRA skincare product, 20 seconds, vertical 9:16, provider-aware video model. [DRY RUN MOCK]
+
+[SCENE]
+A young woman discovers her approved skincare product in her modern bathroom and reveals the result.
 
 [CHARACTER]
 A young Southeast Asian woman in her mid-20s with a heart-shaped face, warm tan skin. She is wearing a cream-colored oversized t-shirt.
@@ -71,11 +82,20 @@ A sleek matte-black cylindrical bottle with a glossy silver cap. 'HYDRA' label.
 [ENVIRONMENT]
 A modern minimalist bathroom with white tiles and soft warm lighting.
 
-[ACTION]
-Shot 1: Close-up face, excitement. Shot 2: Picks up product. Shot 3: Applies product. Shot 4: Final reveal with smile.
+[STORYBOARD]
+Follow the approved four-shot order: discovery, product reveal, application, final reveal.
 
-[STYLE]
-UGC style, handheld, natural lighting, 9:16 format. [DRY RUN MOCK]`,
+[ACTION]
+Shot 1 (0-4s): Close-up face. Shot 2 (4-9s): Picks up product. Shot 3 (9-15s): Applies product. Shot 4 (15-20s): Final reveal.
+
+[AUDIO]
+Synchronize the approved voice-over to the four visual beats across 20 seconds.
+
+[CTA]
+End with the approved HYDRA product held clearly toward camera.
+
+[NEGATIVE]
+No identity drift, unsupported claims, text overlays, watermarks, or out-of-order shots. [DRY RUN MOCK]`,
 }
 
 export function getMockPromptResponse(templateKey: string): string {
@@ -99,7 +119,7 @@ export function getMockSceneData(): any {
       { beat: 4, time: "15-20s", action: "Final result shot, actor smiles, product prominent in frame" }
     ],
     dialogue: "Okay so I need to tell you about this because I literally cannot keep it to myself anymore. [holds up product] This is the only thing that's actually made a difference. Watch — [applies] — see? Instant glow. Link in bio, trust me on this one.",
-    ending: "Actor gives final smile, product held at chest height, text overlay: 'Link in bio ✨'",
+    ending: "Actor gives final smile and holds the product at chest height, leaving clean space for ClipCraft's deterministic CTA overlay.",
     production_notes: "Use natural lighting, handheld feel, slight camera movement for authenticity. [DRY RUN MOCK]"
   }
 }

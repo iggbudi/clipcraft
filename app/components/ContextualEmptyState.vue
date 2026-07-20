@@ -1,0 +1,3 @@
+<template><div class="contextual-empty" role="status"><strong>{{ title }}</strong><p>{{ description }}</p><NuxtLink v-if="to" :to="to">{{ actionLabel }}</NuxtLink></div></template>
+<script setup lang="ts">withDefaults(defineProps<{title:string;description:string;to?:string;actionLabel?:string}>(),{actionLabel:'Lanjutkan'})</script>
+<style scoped>.contextual-empty{padding:1rem;border:1px dashed #cbd5e1;border-radius:8px;background:#f8fafc;text-align:center}.contextual-empty p{margin:.35rem 0;color:#64748b}.contextual-empty a{display:inline-block;margin-top:.35rem;font-weight:600;color:#2563eb}</style>

@@ -1,4 +1,4 @@
-import { getJobs } from '../../../utils/jobs'
+import { getJobs, type JobKind } from '../../../utils/jobs'
 
 export default defineEventHandler(async (event) => {
   const method = getMethod(event)
@@ -7,8 +7,8 @@ export default defineEventHandler(async (event) => {
   if (method === 'GET') {
     const query = getQuery(event)
     const projectId = query.projectId as string | undefined
-    const status = query.status as string | undefined
-    return getJobs(projectId, status)
+    const kind = (query.kind || query.status) as JobKind | undefined
+    return getJobs(projectId, kind)
   }
 
   throw createError({ statusCode: 405, message: 'Method not allowed' })

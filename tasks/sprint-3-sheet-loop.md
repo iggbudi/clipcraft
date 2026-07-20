@@ -85,11 +85,11 @@ tags:
 | Review | Approve a generated image | Job marked approved |
 
 ### Security Checklist Sprint 3
-- [ ] Kie API key tidak di-expose ke client
-- [ ] Input validation di generate endpoints
-- [ ] Asset ownership check (hanya asset milik project yang bisa dipakai)
-- [ ] Review action authorization
-- [ ] Safe logging — redact Kie task IDs di log
+- [x] Kie API key tidak di-expose ke client
+- [x] Input validation di generate endpoints
+- [x] Asset ownership check (hanya asset milik project yang bisa dipakai)
+- [x] Review action authorization
+- [x] Safe logging — redact Kie task IDs di log
 
 ### Progress Log
 

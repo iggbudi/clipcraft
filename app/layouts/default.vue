@@ -1,14 +1,15 @@
 <template>
   <div class="layout">
+    <ToastHost />
     <aside class="sidebar">
       <div class="logo">
-        <h1>ClipCraft</h1>
+        <img src="/logo.png" alt="ClipCraft" />
       </div>
 
       <div class="project-selector">
-        <label>Active Project</label>
+        <label>Proyek Aktif</label>
         <select v-model="selectedProjectId" @change="onProjectChange">
-          <option value="">-- Pilih Project --</option>
+          <option value="">-- Pilih Proyek --</option>
           <option v-for="project in projects" :key="project.id" :value="project.id">
             {{ project.name }}
           </option>
@@ -20,19 +21,16 @@
 
       <nav>
         <NuxtLink to="/">Dashboard</NuxtLink>
-        <NuxtLink to="/projects">Projects</NuxtLink>
+        <NuxtLink to="/projects">Daftar Proyek</NuxtLink>
         <div class="nav-divider"></div>
-        <NuxtLink to="/character" :class="{ disabled: !selectedProjectId }">Character</NuxtLink>
-        <NuxtLink to="/product" :class="{ disabled: !selectedProjectId }">Product</NuxtLink>
-        <NuxtLink to="/environment" :class="{ disabled: !selectedProjectId }">Environment</NuxtLink>
-        <NuxtLink to="/scene" :class="{ disabled: !selectedProjectId }">Scene</NuxtLink>
-        <NuxtLink to="/storyboard" :class="{ disabled: !selectedProjectId }">Storyboard</NuxtLink>
-        <NuxtLink to="/audio" :class="{ disabled: !selectedProjectId }">Audio</NuxtLink>
-        <NuxtLink to="/video" :class="{ disabled: !selectedProjectId }">Video</NuxtLink>
+        <template v-for="item in workflowLinks" :key="item.to">
+          <NuxtLink v-if="canNavigate(item.stage)" :to="item.to">{{ item.label }}</NuxtLink>
+          <span v-else class="nav-link disabled" aria-disabled="true" :title="blockerFor(item.stage)">{{ item.label }}</span>
+        </template>
         <div class="nav-divider"></div>
-        <NuxtLink to="/library">Library</NuxtLink>
-        <NuxtLink to="/queue">Queue</NuxtLink>
-        <NuxtLink to="/settings">Settings</NuxtLink>
+        <NuxtLink to="/library">Pustaka</NuxtLink>
+        <NuxtLink to="/queue">Antrean</NuxtLink>
+        <NuxtLink to="/settings">Pengaturan</NuxtLink>
       </nav>
     </aside>
 
@@ -43,11 +41,49 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const isDryRun = ref(false)
 const projects = ref<any[]>([])
-const selectedProjectId = ref('')
+const activeProjectId = useState<string>('active-project-id', () => '')
+const selectedProjectId = ref(activeProjectId.value)
+const pipeline = ref<any>(null)
+const { notify } = useNotifications()
+const knownStatuses = new Map<string,string>()
+let jobTimer: ReturnType<typeof setInterval> | undefined
+const workflowLinks = [
+  { to: '/character', label: 'Karakter', stage: 'identity' },
+  { to: '/product', label: 'Produk', stage: 'identity' },
+  { to: '/environment', label: 'Lingkungan', stage: 'identity' },
+  { to: '/scene', label: 'Konsep Scene', stage: 'scene' },
+  { to: '/storyboard', label: 'Storyboard', stage: 'storyboard' },
+  { to: '/audio', label: 'Audio', stage: 'audio' },
+  { to: '/video', label: 'Video', stage: 'video' },
+  { to: '/publish', label: 'Paket Publikasi', stage: 'publish' },
+]
+
+function pipelineStep(stage: string) {
+  return pipeline.value?.steps?.find((step: any) => step.key === stage)
+}
+
+function canNavigate(stage: string) {
+  const step = pipelineStep(stage)
+  return Boolean(selectedProjectId.value && step && step.status !== 'blocked')
+}
+
+function blockerFor(stage: string) {
+  return !selectedProjectId.value ? 'Pilih proyek terlebih dahulu' : pipelineStep(stage)?.blocker || 'Tahap sebelumnya belum selesai'
+}
+
+async function fetchPipeline() {
+  if (!selectedProjectId.value) { pipeline.value = null; return }
+  try {
+    pipeline.value = await $fetch(`/api/projects/${selectedProjectId.value}/pipeline`)
+  } catch (e) {
+    pipeline.value = null
+    console.error('Failed to fetch project pipeline:', e)
+  }
+}
 
 async function fetchProjects() {
   try {
@@ -56,14 +92,55 @@ async function fetchProjects() {
 
     if (savedId && projects.value.some(project => project.id === savedId)) {
       selectedProjectId.value = savedId
+      activeProjectId.value = savedId
+      await fetchPipeline()
+    } else if (savedId) {
+      localStorage.removeItem('clipcraft_selected_project')
+      selectedProjectId.value = ''
+      activeProjectId.value = ''
     }
   } catch (e) {
     console.error('Failed to fetch projects:', e)
   }
 }
 
-function onProjectChange() {
-  localStorage.setItem('clipcraft_selected_project', selectedProjectId.value)
+async function onProjectChange() {
+  if (selectedProjectId.value) {
+    localStorage.setItem('clipcraft_selected_project', selectedProjectId.value)
+  } else {
+    localStorage.removeItem('clipcraft_selected_project')
+  }
+  knownStatuses.clear()
+  activeProjectId.value = selectedProjectId.value
+  await fetchPipeline()
+  notify(selectedProjectId.value ? 'Proyek aktif diganti. Data halaman telah disesuaikan.' : 'Proyek aktif dikosongkan.', 'info')
+}
+
+watch(activeProjectId, projectId => {
+  if (selectedProjectId.value === projectId) return
+  selectedProjectId.value = projectId
+  knownStatuses.clear()
+  if (projectId) {
+    localStorage.setItem('clipcraft_selected_project', projectId)
+  } else {
+    localStorage.removeItem('clipcraft_selected_project')
+  }
+  void fetchPipeline()
+}, { flush: 'sync' })
+
+async function monitorJobs() {
+  if (!selectedProjectId.value || document.hidden) return
+  try {
+    const jobs = await $fetch<any[]>(`/api/jobs?projectId=${selectedProjectId.value}`)
+    for (const job of jobs) {
+      const previous = knownStatuses.get(job.id)
+      if (previous && previous !== job.status && ['completed','needs_review','failed'].includes(job.status)) {
+        notify(job.status==='failed'?`${job.kind} gagal: ${job.last_error||'lihat Antrean'}`:`${job.kind} ${job.status==='needs_review'?'siap ditinjau':'selesai'}`,job.status==='failed'?'error':'success')
+      }
+      knownStatuses.set(job.id,job.status)
+    }
+    await fetchPipeline()
+  } catch {}
 }
 
 async function fetchSettings() {
@@ -78,7 +155,11 @@ async function fetchSettings() {
 onMounted(() => {
   fetchProjects()
   fetchSettings()
+  window.alert = (message?: any) => notify(message, String(message).toLowerCase().includes('fail') || String(message).toLowerCase().includes('gagal') ? 'error' : 'info')
+  jobTimer = setInterval(monitorJobs, 5000)
 })
+
+onBeforeUnmount(() => { if (jobTimer) clearInterval(jobTimer) })
 </script>
 
 <style scoped>
@@ -90,6 +171,7 @@ onMounted(() => {
 }
 
 .sidebar {
+  --accent: #f85818;
   display: flex;
   flex-direction: column;
   width: 240px;
@@ -99,9 +181,19 @@ onMounted(() => {
   color: #fff;
 }
 
-.logo h1 {
-  margin: 0 0 1.5rem;
-  font-size: 1.25rem;
+.logo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+.logo img {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
 }
 
 .project-selector {
@@ -120,11 +212,17 @@ onMounted(() => {
   width: 100%;
   margin-bottom: 0.375rem;
   padding: 0.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(248, 88, 24, 0.4);
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
   font-size: 0.8125rem;
+}
+
+.project-selector select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: var(--accent);
 }
 
 .project-selector option {
@@ -133,7 +231,7 @@ onMounted(() => {
 }
 
 .new-project-link {
-  color: #64b5f6;
+  color: var(--accent);
   font-size: 0.75rem;
   text-decoration: none;
 }
@@ -146,7 +244,7 @@ onMounted(() => {
   margin-bottom: 1rem;
   padding: 0.5rem;
   border-radius: 4px;
-  background: #ff9800;
+  background: var(--accent);
   color: #fff;
   font-size: 0.75rem;
   font-weight: 700;
@@ -160,7 +258,9 @@ onMounted(() => {
   gap: 0.125rem;
 }
 
-.sidebar nav a {
+.sidebar nav a,
+.sidebar nav .nav-link {
+  display: block;
   border-radius: 6px;
   color: #ccc;
   font-size: 0.875rem;
@@ -170,18 +270,19 @@ onMounted(() => {
 }
 
 .sidebar nav a:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(248, 88, 24, 0.15);
   color: #fff;
 }
 
 .sidebar nav a.router-link-active {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(248, 88, 24, 0.25);
   color: #fff;
-  font-weight: 500;
+  font-weight: 600;
 }
 
-.sidebar nav a.disabled {
+.sidebar nav .disabled {
   opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .nav-divider {
@@ -195,4 +296,5 @@ onMounted(() => {
   padding: 1.5rem;
   overflow-y: auto;
 }
+@media (max-width: 760px) {.layout{display:block}.sidebar{width:auto;min-height:auto}.sidebar nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.main{padding:1rem}}
 </style>

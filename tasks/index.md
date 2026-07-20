@@ -28,19 +28,22 @@ Reference Upload → Prompt Generation → Media Generation → Review → Next 
 
 ## Sprint List
 
-| Sprint | Focus | Tasks | Status |
-|--------|-------|-------|--------|
-| [Sprint 0](sprint-0-setup.md) | Project setup & foundation | 7 | ✅ Complete |
-| [Sprint 1](sprint-1-prompt-engine.md) | Prompt engine & template store | 6 | ✅ Complete |
-| [Sprint 2](sprint-2-asset-upload.md) | Asset upload & library | 7 | ✅ Complete |
-| [Sprint 3](sprint-3-sheet-loop.md) | Character/Product/Environment sheet loop | 7 | ✅ Complete |
-| [Sprint 4](sprint-4-scene-storyboard.md) | Scene generator & storyboard | 6 | ✅ Complete |
-| [Sprint 5](sprint-5-audio-pipeline.md) | Audio pipeline | 6 | ✅ Complete |
-| [Sprint 6](sprint-6-video-pipeline.md) | Video pipeline (Seedance 2) | 5 | ✅ Complete |
-| [Sprint 7](sprint-7-queue-dashboard.md) | Queue, dashboard & polish | 7 | ✅ Complete |
-| [Sprint 9](sprint-9-fix-placeholders.md) | Fix placeholder pages | 14 | ✅ Complete |
+| Sprint | Focus | Tasks | Checklist terbuka | Status |
+|--------|-------|-------|-------------------|--------|
+| [Sprint 0](sprint-0-setup.md) | Project setup & foundation | 7 | 0 | ✅ Selesai |
+| [Sprint 1](sprint-1-prompt-engine.md) | Prompt engine & template store | 6 | 0 | ✅ Selesai |
+| [Sprint 2](sprint-2-asset-upload.md) | Asset upload & library | 7 | 0 | ✅ Selesai |
+| [Sprint 3](sprint-3-sheet-loop.md) | Character/Product/Environment sheet loop | 7 | 0 | ✅ Selesai |
+| [Sprint 4](sprint-4-scene-storyboard.md) | Scene generator & storyboard | 6 | 0 | ✅ Selesai |
+| [Sprint 5](sprint-5-audio-pipeline.md) | Audio pipeline | 6 | 4 | ⚠️ Belum selesai |
+| [Sprint 6](sprint-6-video-pipeline.md) | Video pipeline (Seedance 2) | 5 | 4 | ⚠️ Belum selesai |
+| [Sprint 7](sprint-7-queue-dashboard.md) | Queue, dashboard & polish | 7 | 12 | ⚠️ Belum selesai |
+| [Sprint 8](sprint-8-dry-run.md) | Dry run mode | 8 | 0 | ✅ Selesai |
+| [Sprint 9](sprint-9-fix-placeholders.md) | Fix placeholder pages | 16 | 0 | ✅ Selesai |
+| [Sprint 10](sprint-10-promotion-workflow-improvements.md) | Promotion workflow, integrity, creative control, publish pack | 11 | 0 | ✅ Selesai |
+| [Sprint 11](sprint-11-video-generation-integrity.md) | Video generation integrity, context, references, audio, lineage | 11 | 0 | ✅ Selesai |
 
-**Total: 9 sprints, 65 tasks**
+**Total: 12 sprint, 97 tasks. Status aktual: 9 sprint selesai, 3 sprint belum selesai, 20 checklist terbuka.**
 
 ---
 
@@ -117,3 +120,11 @@ Sprint 7:    QA regression + security hardening
 - [[PRD]] — Product requirements
 - [[TECHSTACK]] — Stack teknologi
 - [[referensicoding]] — Gaya sprint & best practices
+
+---
+
+## Planned Improvements — 2026-07-11
+
+Sprint 10 sudah selesai dan dipindahkan ke daftar sprint utama di atas.
+
+Sprint 11 dibuat dari audit incident `/video` pada 2026-07-12. Prioritas pertama adalah fail-closed containment, server-side generation context, reference enforcement, dan audio mux/verification sebelum pekerjaan UX lanjutan.

@@ -1,6 +1,6 @@
-import initSqlJs, { Database } from 'sql.js'
+import initSqlJs, { type Database } from 'sql.js'
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs'
-import { join, dirname } from 'path'
+import { join, dirname, resolve } from 'path'
 
 let _db: Database | null = null
 let _dbPath: string = ''
@@ -32,12 +32,11 @@ async function initDb(): Promise<Database> {
     }
   }
 
-  const SQL = await initSqlJs({
-    ...(wasmBuffer ? { wasmBinary: wasmBuffer } : {}),
-  })
+  const wasmBinary = wasmBuffer ? Uint8Array.from(wasmBuffer).buffer : undefined
+  const SQL = await initSqlJs({ ...(wasmBinary ? { wasmBinary } : {}) })
 
   // Default database path
-  _dbPath = join(process.cwd(), 'data', 'clipcraft.db')
+  _dbPath = process.env.CLIPCRAFT_DB_PATH ? resolve(process.env.CLIPCRAFT_DB_PATH) : join(process.cwd(), 'data', 'clipcraft.db')
 
   // Ensure data directory exists
   const dataDir = dirname(_dbPath)
@@ -111,8 +110,8 @@ export async function query(sql: string, args?: any[]): Promise<{ rows: any[] }>
         return { rows: [] }
       }
 
-      const columns = results[0].columns
-      const rows = results[0].values.map(values => {
+      const columns = results[0]!.columns
+      const rows = results[0]!.values.map(values => {
         const row: any = {}
         columns.forEach((col, i) => {
           row[col] = values[i]

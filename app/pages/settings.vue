@@ -1,6 +1,6 @@
 <template>
   <div class="settings">
-    <h1>Settings</h1>
+    <h1>Pengaturan</h1>
 
     <!-- Dry Run Banner -->
     <div v-if="isDryRun" class="dry-run-banner">
@@ -9,11 +9,11 @@
 
     <!-- Dry Run Toggle -->
     <section class="section">
-      <h2>🧪 Testing Mode</h2>
+      <h2>🧪 Mode Pengujian</h2>
       <div class="dry-run-toggle">
         <div class="toggle-info">
-          <strong>Dry Run Mode</strong>
-          <p>When enabled, all API calls to Kie.ai and 9router will be skipped. Mock responses will be used instead.</p>
+          <strong>Mode Simulasi</strong>
+          <p>Jika aktif, panggilan API ke Kie.ai dan 9router dilewati dan aplikasi memakai respons simulasi.</p>
         </div>
         <label class="toggle-switch">
           <input
@@ -24,11 +24,11 @@
           <span class="toggle-slider"></span>
         </label>
       </div>
-      <div v-if="dryRunLoading" class="loading-text">Updating...</div>
+      <div v-if="dryRunLoading" class="loading-text">Memperbarui...</div>
     </section>
 
     <section class="section">
-      <h2>Provider Status</h2>
+      <h2>Status Layanan</h2>
       <div class="status-grid">
         <div class="status-card">
           <div class="status-icon" :class="{ ok: providers?.promptLlm?.configured }">
@@ -36,8 +36,8 @@
           </div>
           <div>
             <strong>Prompt LLM ({{ providers?.promptLlm?.provider || '9router' }})</strong>
-            <p>{{ providers?.promptLlm?.configured ? 'Connected' : 'API key missing' }}</p>
-            <p v-if="providers?.promptLlm?.model" class="model">Model: {{ providers.promptLlm.model }}</p>
+            <p>{{ providers?.promptLlm?.configured ? 'Terhubung' : 'API key belum tersedia' }}</p>
+            <details v-if="providers?.promptLlm?.model" class="model"><summary>Lanjutan</summary>Model: {{ providers.promptLlm.model }}</details>
           </div>
         </div>
 
@@ -47,7 +47,7 @@
           </div>
           <div>
             <strong>Kie.ai</strong>
-            <p>{{ providers?.kie?.configured ? 'Connected' : 'API key missing' }}</p>
+            <p>{{ providers?.kie?.configured ? 'Terhubung' : 'API key belum tersedia' }}</p>
           </div>
         </div>
 
@@ -57,7 +57,7 @@
           </div>
           <div>
             <strong>Database (Turso)</strong>
-            <p>{{ providers?.database?.configured ? 'Connected' : 'Not configured' }}</p>
+            <p>{{ providers?.database?.configured ? 'Terhubung' : 'Belum dikonfigurasi' }}</p>
           </div>
         </div>
 
@@ -67,23 +67,23 @@
           </div>
           <div>
             <strong>FFmpeg</strong>
-            <p>{{ providers?.ffmpeg?.configured ? 'Available' : 'Not found' }}</p>
+            <p>{{ providers?.ffmpeg?.configured ? 'Tersedia' : 'Tidak ditemukan' }}</p>
           </div>
         </div>
       </div>
     </section>
 
     <section class="section">
-      <h2>Prompt Templates</h2>
-      <div v-if="loading">Loading...</div>
+      <h2>Template Prompt</h2>
+      <div v-if="loading">Memuat...</div>
       <div v-else-if="error" class="error">{{ error }}</div>
       <table v-else class="templates-table">
         <thead>
           <tr>
-            <th>Key</th>
-            <th>Title</th>
-            <th>Version</th>
-            <th>Created</th>
+            <th>Kunci</th>
+            <th>Judul</th>
+            <th>Versi</th>
+            <th>Dibuat</th>
           </tr>
         </thead>
         <tbody>
@@ -111,7 +111,7 @@ async function fetchSettings() {
   loading.value = true
   error.value = null
   try {
-    const data = await $fetch('/api/settings')
+    const data: any = await $fetch('/api/settings')
     providers.value = data.providers
     templates.value = data.templates
     // Check if dry run is active
@@ -132,7 +132,7 @@ async function toggleDryRun() {
     })
     isDryRun.value = result.dryRun
   } catch (e: any) {
-    alert('Failed to update dry run setting: ' + e.message)
+    alert('Gagal memperbarui mode simulasi: ' + e.message)
   } finally {
     dryRunLoading.value = false
   }

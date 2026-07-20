@@ -1,6 +1,6 @@
 <template>
   <div class="product-page">
-    <h1>📦 Product Studio</h1>
+    <h1>📦 Studio Produk</h1>
     <p class="subtitle">Upload foto produk dan generate product sheet untuk video iklan.</p>
 
     <ReferenceStudio
@@ -69,7 +69,7 @@ onMounted(() => {
 }
 
 .btn-primary {
-  background: #1976d2;
+  background: var(--color-primary);
   color: #fff;
   padding: 0.625rem 1.25rem;
   border-radius: 6px;
@@ -78,7 +78,7 @@ onMounted(() => {
 }
 
 .btn-primary:hover {
-  background: #1565c0;
+  background: var(--color-primary-hover);
 }
 
 .btn-secondary {

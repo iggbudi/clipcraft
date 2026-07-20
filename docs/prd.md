@@ -29,7 +29,9 @@ A user should be able to create one complete short-ad video pipeline from scratc
 7. Generate raw audio and speed-fit it to the video duration.
 8. Generate a Seedance 2 video prompt.
 9. Submit the final video task.
-10. Track every job and reopen every output later.
+10. Review and approve the final video.
+11. Create a Publish Pack with subtitle, CTA, logo, cover, caption, metadata, and platform preset.
+12. Duplicate or generate campaign variations from the same approved identity assets and compare their hypotheses, hooks, and CTAs.
 
 ## 4. V1 Scope
 
@@ -37,8 +39,8 @@ A user should be able to create one complete short-ad video pipeline from scratc
 |---|---|
 | Private operator dashboard | Public SaaS signup |
 | Nuxt SPA with Nitro backend | Static-only export |
-| Postgres persistence | Local JSON as source of truth |
-| Cloudflare R2 media storage | Provider URLs as permanent storage |
+| SQLite persistence for the current local operator build; Postgres is the deployment target | Local JSON as source of truth |
+| Local durable media for the current build; Cloudflare R2 is the deployment target | Provider URLs as permanent storage |
 | 9router GPT-5.5 high for master prompts | Hardcoded single prompt provider |
 | Kie.ai for image, audio, and video | Multiple media provider marketplace |
 | GPT Image 2 sheet and storyboard images | In-browser image generation |
@@ -98,6 +100,7 @@ The dashboard must answer what the user should do next.
 | `/storyboard` | Storyboard prompt generation and storyboard image action |
 | `/audio` | Audio script generation, raw audio generation, fitted audio action |
 | `/video` | Seedance prompt generation and video submission |
+| `/publish` | A/B campaign variations, Publish Pack configuration, render status, and package download |
 | `/library` | Asset preview, role assignment, deletion |
 | `/queue` | Job status, retry, approve, reject, delete |
 | `/settings` | Provider health and prompt templates |
@@ -114,7 +117,7 @@ Studios must allow image selection and result management. Character, Product, an
 | References | Show actor, product, place, and optional extra references |
 | Prompts | Show generated prompts, template version, model, and edit history |
 | Media | Show generated sheet images, storyboard, audio, and video |
-| Scene | Show selected concept, timeline, dialogue, hooks, and ending lines |
+| Scene | Show selected concept, timeline, dialogue, hooks, and ending lines; allow the user to edit the primary opening together with concept, timeline, dialogue, ending, and production notes |
 | Review | Approve, reject, retry, or edit outputs |
 | Lineage | Show which inputs produced each output |
 
@@ -143,7 +146,7 @@ Each prompt job must save the raw output, parsed structured fields when relevant
 | Fitted audio | Created with ffmpeg and copied to R2 |
 | Video | Generated through Seedance 2, copied to R2, and marked for review |
 
-The user must explicitly select or accept scoped references for each generation. The app can suggest likely references, but it should not silently send unrelated library assets.
+The user must explicitly select or accept scoped references for each generation. The app can suggest likely references, but it should not silently send unrelated library assets. Users may reuse an existing asset through the project workspace or directly in Character, Product, and Environment studios; ClipCraft copies the selected file into the active project so ownership checks, deletion, and generation lineage remain project-scoped without requiring another upload.
 
 Current required reference scoping:
 
@@ -206,6 +209,7 @@ This is a hard product requirement.
 | Audio approval | Delivery, pacing, and pronunciation can fail |
 | Fitted audio approval | Speed changes can sound rushed |
 | Video approval | Seedance 2 can drift on identity, product, room, or hand interaction |
+| Publish prerequisite | A Publish Pack can only be created from an approved video |
 
 ## 15. Success Criteria
 
@@ -237,12 +241,29 @@ The current implementation has split the dashboard into real routes and shared f
 | Shared state/actions | `app/composables/useStudio.ts` owns API fetches, selected project, uploads, queueing, reviews |
 | Reusable controls | `UploadPicker`, selectable `MediaCard`, and `ReferenceStudio` reduce duplicated workflow code |
 | Selection management | Studio references can be selected/cleared; generated outputs can be marked active or deleted |
-| Route coverage | Dashboard, project creation, project workspace, character, product, environment, scene, storyboard, audio, video, library, queue, settings |
-| Verification | Typecheck, build, HTTP route smoke, and browser route smoke have passed |
+| Route coverage | Dashboard, project creation, project workspace, character, product, environment, scene, storyboard, audio, video, publish, library, queue, settings |
+| Workflow integrity | Server-derived dependency gates, active versions, immutable generation snapshots, and downstream approval invalidation are implemented |
+| Creative control | Structured drafts/versions, explicit per-variation references, version comparison, review checklist, rejection reason, and regeneration notes are implemented |
+| Publish output | Durable Publish Pack render jobs produce preset video, subtitle, caption, campaign metadata, manifest, cover, and downloadable ZIP artifacts |
+| Variations | Variations reuse brief/assets/identity stages, support duplication, generate three hook/CTA candidates, and expose creative/shared-asset comparison |
+| Verification | Production build and focused responsive QA have passed; the full migration, typecheck, unit, API-gate, and browser-state QA matrix remains tracked in Sprint 10 |
 
-Next product work should focus on deeper output review/lineage visibility, prompt editing, and cleaner reference selection per generation step.
+Next product work should focus on completing the Sprint 10 QA matrix and resolving documented baseline type/dependency issues before expanding scope.
 
-## 18. ClipCraft Reference
+## 18. Final Sprint 10 Product Decisions
+
+1. The primary workflow is Campaign Brief → Assets → Identity Sheets → Concept → Storyboard → Voice → Video → Publish.
+2. Stage readiness and the next action are derived from server data; `current_step` is not trusted as an independently mutable workflow authority.
+3. Downstream generation requires approved active dependencies. Rejection or dependency changes invalidate affected downstream active approvals before any provider call.
+4. Generation inputs are explicit and immutable: active creative version, selected references, brief snapshot, prompt/job linkage, and output lineage are preserved.
+5. Recommendations never silently select assets. Reference role and project ownership are validated on the server.
+6. Operator edits create durable creative versions; drafts remain local and cannot be used for generation until saved as a version.
+7. Publish Packs are derived only from approved video and preserve lineage for rendered video, subtitle, CTA/logo/end-card overlays, cover, caption, metadata, manifest, and ZIP download.
+8. Campaign variations share brief, assets, and identity sheets while varying hypotheses, hooks, CTAs, and downstream creative outputs. At least three variants can be created from one brief without regenerating identity sheets.
+9. The current product is a private local operator application using SQLite and local media. Postgres and R2 remain deployment targets, not claims about the current runtime.
+10. Public SaaS, billing, teams, full nonlinear editing, ad-platform analytics, and provider marketplaces remain out of scope.
+
+## 19. ClipCraft Reference
 
 ClipCraft already has useful Nuxt and Nitro patterns: dashboard shell, Postgres helpers, R2 helpers, Kie helper, prompt LLM helper, queue pages, settings, library picker, and poller.
 

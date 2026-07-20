@@ -1,38 +1,34 @@
 <template>
   <div class="library">
-    <h1>Library</h1>
+    <h1>Pustaka</h1>
 
     <div class="filters">
       <select v-model="filterType" class="filter-select">
-        <option value="">All Types</option>
-        <option value="actor">Actor</option>
-        <option value="product">Product</option>
-        <option value="place">Place</option>
-        <option value="extra">Extra</option>
-        <option value="generated">Generated</option>
+        <option value="">Semua Jenis</option>
+        <option value="actor">Karakter</option>
+        <option value="product">Produk</option>
+        <option value="place">Lingkungan</option>
+        <option value="extra">Tambahan</option>
+        <option value="generated">Hasil Generasi</option>
       </select>
     </div>
 
-    <div v-if="loading" class="loading">Loading assets...</div>
+    <div v-if="loading" class="loading">Memuat aset...</div>
 
     <div v-else-if="error" class="error">{{ error }}</div>
 
     <div v-else-if="assets.length === 0" class="empty-state">
       <span class="icon">📁</span>
-      <p>No assets uploaded yet</p>
-      <p class="hint">Upload images, audio, or video from the project workspace</p>
+      <p>Belum ada aset yang diunggah</p>
+      <p class="hint">Unggah gambar, audio, atau video dari ruang kerja project.</p>
     </div>
 
     <div v-else class="assets-grid">
-      <MediaCard
-        v-for="asset in assets"
-        :key="asset.id"
-        :asset="asset"
-        :show-actions="true"
-        :show-assign="true"
-        @assign="handleAssign(asset.id, $event)"
-        @delete="handleDelete(asset.id)"
-      />
+      <div v-for="asset in assets" :key="asset.id" class="asset-entry">
+        <MediaCard :asset="asset" :show-actions="true" :show-assign="true" @assign="handleAssign(asset.id, $event)" @delete="handleDelete(asset.id)" />
+        <button class="lineage-toggle" @click="selectedAssetId = selectedAssetId === asset.id ? '' : asset.id">{{ selectedAssetId === asset.id ? 'Tutup riwayat asal' : 'Lihat riwayat asal' }}</button>
+        <AssetLineage v-if="selectedAssetId === asset.id" :asset-id="asset.id" />
+      </div>
     </div>
   </div>
 </template>
@@ -44,6 +40,7 @@ const assets = ref<any[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 const filterType = ref('')
+const selectedAssetId = ref('')
 
 async function fetchAssets() {
   loading.value = true
@@ -70,7 +67,7 @@ async function handleAssign(assetId: string, type: string) {
     })
     await fetchAssets()
   } catch (e: any) {
-    alert('Failed to update asset: ' + e.message)
+    alert('Gagal memperbarui aset: ' + e.message)
   }
 }
 
@@ -79,7 +76,7 @@ async function handleDelete(assetId: string) {
     await $fetch(`/api/assets/${assetId}`, { method: 'DELETE' })
     await fetchAssets()
   } catch (e: any) {
-    alert('Failed to delete asset: ' + e.message)
+    alert('Gagal menghapus aset: ' + e.message)
   }
 }
 
@@ -127,4 +124,5 @@ onMounted(fetchAssets)
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 1rem;
 }
+.asset-entry{display:flex;flex-direction:column;gap:.5rem}.lineage-toggle{padding:.45rem;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;cursor:pointer}.asset-entry :deep(.lineage-card){font-size:.75rem}.asset-entry :deep(.flow){flex-direction:column}.asset-entry :deep(.arrow){transform:rotate(90deg)}
 </style>

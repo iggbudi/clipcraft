@@ -2,17 +2,17 @@
   <div class="new-project">
     <div class="page-header">
       <NuxtLink to="/" class="back-link">← Kembali ke Dashboard</NuxtLink>
-      <h1>Buat Project Baru</h1>
+      <h1>Buat Proyek Baru</h1>
     </div>
 
     <div class="two-column">
       <!-- Kolom Kiri: Form -->
       <form class="project-form" @submit.prevent="createProject">
-        <h2 class="form-title">📋 Informasi Project</h2>
+        <h2 class="form-title">📋 Informasi Proyek</h2>
 
         <!-- Name -->
         <div class="form-group">
-          <label for="name">Nama Project <span class="required">*</span></label>
+          <label for="name">Nama Proyek <span class="required">*</span></label>
           <input
             id="name"
             v-model="form.name"
@@ -82,6 +82,27 @@
           />
         </div>
 
+        <h2 class="form-title section-title">🎯 Strategi Kampanye</h2>
+        <div class="form-group">
+          <label>Tujuan Kampanye <span class="required">*</span></label>
+          <select v-model="form.campaignObjective" required>
+            <option value="">Pilih tujuan...</option><option value="awareness">Awareness</option><option value="engagement">Engagement</option><option value="conversion">Conversion</option><option value="leads">Leads</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Platform <span class="required">*</span></label>
+          <div class="checkboxes"><label v-for="item in platformOptions" :key="item.value"><input v-model="form.platforms" type="checkbox" :value="item.value" /> {{ item.label }}</label></div>
+        </div>
+        <div class="form-group"><label>Format Kreatif</label><select v-model="form.creativeFormat"><option value="ugc">Konten Pengguna (UGC)</option><option value="testimonial">Testimoni</option><option value="demo">Demo Produk</option><option value="problem_solution">Masalah–Solusi</option><option value="showcase">Sorotan Produk</option></select></div>
+        <div class="form-group"><label>USP / Keunggulan Utama</label><textarea v-model="form.usp" rows="2" placeholder="Alasan utama audiens memilih produk ini"></textarea></div>
+        <div class="form-group"><label>Pain Point Audiens</label><textarea v-model="form.painPoints" rows="2" placeholder="Masalah yang ingin diselesaikan"></textarea></div>
+        <div class="form-group"><label>CTA</label><input v-model="form.cta" placeholder="Contoh: Beli sekarang di Shopee" /></div>
+        <div class="form-group"><label>Tujuan Link / Toko</label><input v-model="form.destination" placeholder="URL atau nama toko" /></div>
+        <div class="form-group"><label>Bahasa</label><input v-model="form.language" /></div>
+        <div class="form-group"><label>Klaim Wajib</label><textarea v-model="form.mandatoryClaims" rows="2" placeholder="Fakta atau pesan yang wajib disebut"></textarea></div>
+        <div class="form-group"><label>Klaim Terlarang</label><textarea v-model="form.prohibitedClaims" rows="2" placeholder="Klaim atau kata yang tidak boleh digunakan"></textarea></div>
+        <div class="form-group"><label>Brand Guideline</label><textarea v-model="form.brandGuidelines" rows="3" placeholder="Logo, warna, tone, kata wajib/terlarang"></textarea></div>
+
         <!-- Error -->
         <div v-if="error" class="error-message">{{ error }}</div>
 
@@ -89,13 +110,14 @@
         <div class="form-actions">
           <NuxtLink to="/" class="btn-secondary">Batal</NuxtLink>
           <button type="submit" class="btn-primary" :disabled="loading">
-            {{ loading ? 'Membuat...' : 'Buat Project' }}
+            {{ loading ? 'Membuat...' : 'Buat Proyek' }}
           </button>
         </div>
       </form>
 
-      <!-- Kolom Kanan: Tutorial -->
+      <!-- Panduan tidak memenuhi workspace utama; dibuka saat dibutuhkan. -->
       <aside class="tutorial-panel">
+        <HelpDrawer title="Cara Mengisi Formulir Proyek" trigger-label="Buka panduan pengisian">
         <div class="tutorial-card">
           <h3>💡 Cara Mengisi Form</h3>
           <p class="tutorial-intro">
@@ -197,10 +219,11 @@
             <li>Upload foto <strong>aktor</strong> (model/orang)</li>
             <li>Upload foto <strong>produk</strong></li>
             <li>Upload foto <strong>tempat</strong> (background/lokasi)</li>
-            <li>Generate prompt & gambar untuk setiap referensi</li>
+            <li>Buat prompt dan gambar untuk setiap referensi</li>
             <li>Buat scene, storyboard, audio, dan video</li>
           </ol>
         </div>
+        </HelpDrawer>
       </aside>
     </div>
   </div>
@@ -219,13 +242,21 @@ const form = reactive({
   audience: '',
   tone: '',
   offer: '',
+  campaignObjective: '', platforms: [] as string[], creativeFormat: 'ugc', usp: '', painPoints: '',
+  mandatoryClaims: '', prohibitedClaims: '', cta: '', language: 'Bahasa Indonesia', destination: '', brandGuidelines: '',
 })
+
+const platformOptions = [
+  { value: 'tiktok', label: 'TikTok' }, { value: 'instagram_reels', label: 'Instagram Reels' },
+  { value: 'youtube_shorts', label: 'YouTube Shorts' }, { value: 'marketplace', label: 'Marketplace' }, { value: 'other', label: 'Lainnya' },
+]
 
 async function createProject() {
   if (!form.name.trim()) {
     error.value = 'Nama project wajib diisi'
     return
   }
+  if (!form.campaignObjective || form.platforms.length === 0) { error.value = 'Tujuan kampanye dan minimal satu platform wajib dipilih'; return }
 
   loading.value = true
   error.value = null
@@ -240,6 +271,10 @@ async function createProject() {
         audience: form.audience.trim() || undefined,
         tone: form.tone || undefined,
         offer: form.offer.trim() || undefined,
+        campaignObjective: form.campaignObjective, platforms: form.platforms, creativeFormat: form.creativeFormat,
+        usp: form.usp.trim(), painPoints: form.painPoints.trim(), mandatoryClaims: form.mandatoryClaims.trim(),
+        prohibitedClaims: form.prohibitedClaims.trim(), cta: form.cta.trim(), language: form.language.trim(),
+        destination: form.destination.trim(), brandGuidelines: form.brandGuidelines.trim(),
       },
     })
 
@@ -264,7 +299,7 @@ async function createProject() {
 
 .back-link {
   display: inline-block;
-  color: #1976d2;
+  color: var(--color-primary);
   text-decoration: none;
   font-size: 0.875rem;
   margin-bottom: 0.5rem;
@@ -300,6 +335,10 @@ async function createProject() {
   font-size: 1.125rem;
   color: #333;
 }
+.section-title { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #eee; }
+.checkboxes { display: flex; flex-wrap: wrap; gap: .75rem 1rem; }
+.checkboxes label { display: flex; align-items: center; gap: .35rem; font-weight: 400; }
+.checkboxes input { width: auto; }
 
 .form-group {
   margin-bottom: 1.25rem;
@@ -333,7 +372,7 @@ async function createProject() {
 .form-group textarea:focus,
 .form-group select:focus {
   outline: none;
-  border-color: #1976d2;
+  border-color: var(--color-primary);
   box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.15);
 }
 
@@ -360,7 +399,7 @@ async function createProject() {
 }
 
 .btn-primary {
-  background: #1976d2;
+  background: var(--color-primary);
   color: #fff;
   border: none;
   padding: 0.75rem 1.5rem;
@@ -371,7 +410,7 @@ async function createProject() {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #1565c0;
+  background: var(--color-primary-hover);
 }
 
 .btn-primary:disabled {
@@ -413,7 +452,7 @@ async function createProject() {
 .tutorial-card h3 {
   margin: 0 0 0.5rem;
   font-size: 1rem;
-  color: #1565c0;
+  color: var(--color-primary-hover);
 }
 
 .tutorial-intro {
@@ -511,7 +550,7 @@ async function createProject() {
 .tip strong {
   display: block;
   font-size: 0.875rem;
-  color: #1976d2;
+  color: var(--color-primary);
   margin-bottom: 0.25rem;
 }
 

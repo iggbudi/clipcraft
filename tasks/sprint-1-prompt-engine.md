@@ -82,11 +82,11 @@ tags:
 | Settings | Visit `/settings` | Template list visible |
 
 ### Security Checklist Sprint 1
-- [ ] API key 9router tidak di-expose ke client
-- [ ] Input validation di semua prompt endpoints (Zod)
-- [ ] Prepared statements untuk DB queries
-- [ ] Safe logging — redact API keys di log
-- [ ] Prompt injection prevention (sanitize user input sebelum kirim ke LLM)
+- [x] API key 9router tidak di-expose ke client
+- [x] Input validation di semua prompt endpoints (Zod)
+- [x] Prepared statements untuk DB queries
+- [x] Safe logging — redact API keys di log
+- [x] Prompt injection prevention (sanitize user input sebelum kirim ke LLM)
 
 ### Progress Log
 

@@ -24,10 +24,12 @@ const envSchema = z.object({
   promptLlmModel: z.string().default(''),
   promptLlmModels: z.string().default(''),
   promptLlmReasoningEffort: z.string().default('high'),
+  promptLlmTimeoutSeconds: z.coerce.number().int().min(10).max(600).default(120),
 
   // Kie
   kieApiKey: z.string().default(''),
   kieBaseUrl: z.string().default('https://api.kie.ai'),
+  kieUploadUrl: z.string().default('https://kieai.redpandaai.co/api/file-stream-upload'),
   kieImageModel: z.string().default(''),
   kieVideoModel: z.string().default(''),
   kieAudioModel: z.string().default(''),
@@ -68,8 +70,10 @@ export function getConfig(): Config {
     promptLlmModel: process.env.PROMPT_LLM_MODEL,
     promptLlmModels: process.env.PROMPT_LLM_MODELS,
     promptLlmReasoningEffort: process.env.PROMPT_LLM_REASONING_EFFORT,
+    promptLlmTimeoutSeconds: process.env.PROMPT_LLM_TIMEOUT_SECONDS,
     kieApiKey: process.env.KIE_API_KEY,
     kieBaseUrl: process.env.KIE_BASE_URL,
+    kieUploadUrl: process.env.KIE_UPLOAD_URL,
     kieImageModel: process.env.KIE_IMAGE_MODEL,
     kieVideoModel: process.env.KIE_VIDEO_MODEL,
     kieAudioModel: process.env.KIE_AUDIO_MODEL,

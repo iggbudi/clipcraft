@@ -2,8 +2,13 @@
   <div class="media-card" :class="{ selected, selectable }" @click="handleSelect">
     <div class="preview">
       <!-- Image preview -->
+      <div v-if="!mediaAvailable" class="preview-missing" role="status">
+        <span class="icon" aria-hidden="true">⚠</span>
+        <span>Berkas tidak tersedia</span>
+      </div>
+
       <img
-        v-if="isImage"
+        v-else-if="isImage"
         :src="asset.url"
         :alt="asset.filename"
         class="preview-image"
@@ -51,13 +56,13 @@
         @change="handleAssign($event)"
         @click.stop
       >
-        <option value="actor">Actor</option>
-        <option value="product">Product</option>
-        <option value="place">Place</option>
-        <option value="extra">Extra</option>
+        <option value="actor">Karakter</option>
+        <option value="product">Produk</option>
+        <option value="place">Lingkungan</option>
+        <option value="extra">Tambahan</option>
       </select>
 
-      <button class="delete-btn" @click.stop="handleDelete" title="Delete">
+      <button class="delete-btn" @click.stop="handleDelete" title="Hapus">
         🗑️
       </button>
     </div>
@@ -81,6 +86,7 @@ const emit = defineEmits<{
   delete: []
 }>()
 
+const mediaAvailable = computed(() => props.asset.available !== false)
 const isImage = computed(() => props.asset.mime?.startsWith('image/'))
 const isAudio = computed(() => props.asset.mime?.startsWith('audio/'))
 const isVideo = computed(() => props.asset.mime?.startsWith('video/'))
@@ -104,7 +110,7 @@ function handleAssign(e: Event) {
 }
 
 function handleDelete() {
-  if (confirm('Delete this asset?')) {
+  if (confirm('Hapus aset ini?')) {
     emit('delete')
   }
 }
@@ -128,7 +134,7 @@ function handleDelete() {
 }
 
 .media-card.selected {
-  border-color: #1976d2;
+  border-color: var(--color-primary);
   box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.2);
 }
 
@@ -171,6 +177,18 @@ function handleDelete() {
   font-size: 2rem;
 }
 
+.preview-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1rem;
+  color: #9a3412;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
 .icon {
   font-size: 2rem;
 }
@@ -182,7 +200,7 @@ function handleDelete() {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #1976d2;
+  background: var(--color-primary);
   color: #fff;
   display: flex;
   align-items: center;
@@ -214,7 +232,7 @@ function handleDelete() {
   font-size: 0.6875rem;
   padding: 0.125rem 0.375rem;
   background: #e3f2fd;
-  color: #1565c0;
+  color: var(--color-primary-hover);
   border-radius: 4px;
   text-transform: uppercase;
 }

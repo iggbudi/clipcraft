@@ -1,8 +1,8 @@
 <template>
   <div class="projects-page">
     <div class="page-header">
-      <h1>Projects</h1>
-      <NuxtLink to="/projects/new" class="btn-primary">+ New Project</NuxtLink>
+      <h1>Proyek</h1>
+      <NuxtLink to="/projects/new" class="btn-primary">+ Proyek Baru</NuxtLink>
     </div>
 
     <div v-if="loading" class="loading">Loading projects...</div>
@@ -13,7 +13,7 @@
       <div class="empty-icon">📁</div>
       <h3>Belum ada project</h3>
       <p>Buat project pertama untuk memulai workflow pembuatan video iklan.</p>
-      <NuxtLink to="/projects/new" class="btn-primary">+ Buat Project</NuxtLink>
+      <NuxtLink to="/projects/new" class="btn-primary">+ Buat Proyek</NuxtLink>
     </div>
 
     <div v-else class="projects-grid">
@@ -22,7 +22,7 @@
         :key="project.id"
         class="project-card"
       >
-        <NuxtLink :to="`/projects/${project.id}`" class="card-link">
+        <NuxtLink :to="`/projects/${project.id}`" class="card-link" @click="selectProject(project.id)">
           <div class="card-header">
             <h3>{{ project.name }}</h3>
             <span class="status-badge" :class="project.status">
@@ -68,6 +68,12 @@
 const projects = ref<any[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
+const activeProjectId = useState<string>('active-project-id', () => '')
+
+function selectProject(projectId: string) {
+  localStorage.setItem('clipcraft_selected_project', projectId)
+  activeProjectId.value = projectId
+}
 
 async function fetchProjects() {
   loading.value = true
@@ -89,6 +95,10 @@ async function deleteProject(project: any) {
   try {
     await $fetch(`/api/projects/${project.id}`, { method: 'DELETE' })
     projects.value = projects.value.filter(p => p.id !== project.id)
+    if (activeProjectId.value === project.id) {
+      localStorage.removeItem('clipcraft_selected_project')
+      activeProjectId.value = ''
+    }
   } catch (e: any) {
     alert('Gagal menghapus project: ' + (e.message || 'Unknown error'))
   }
@@ -126,7 +136,7 @@ onMounted(fetchProjects)
 }
 
 .btn-primary {
-  background: #1976d2;
+  background: var(--color-primary);
   color: #fff;
   border: none;
   padding: 0.625rem 1.25rem;
@@ -140,7 +150,7 @@ onMounted(fetchProjects)
 }
 
 .btn-primary:hover {
-  background: #1565c0;
+  background: var(--color-primary-hover);
 }
 
 .loading {
@@ -232,7 +242,7 @@ onMounted(fetchProjects)
 
 .status-badge.completed {
   background: #e3f2fd;
-  color: #1565c0;
+  color: var(--color-primary-hover);
 }
 
 .status-badge.paused {
@@ -274,7 +284,7 @@ onMounted(fetchProjects)
   font-size: 0.75rem;
   padding: 0.125rem 0.5rem;
   background: #e3f2fd;
-  color: #1565c0;
+  color: var(--color-primary-hover);
   border-radius: 4px;
   display: inline-block;
 }

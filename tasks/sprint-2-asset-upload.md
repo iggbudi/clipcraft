@@ -95,11 +95,11 @@ tags:
 | Project | Visit `/projects/:id` | References section shows grouped assets |
 
 ### Security Checklist Sprint 2
-- [ ] File type validation (whitelist: jpg, png, gif, webp, mp3, mp4)
-- [ ] File size limit (max 20MB)
-- [ ] Filename sanitization (prevent path traversal)
-- [ ] Upload endpoint tidak menerima executable files
-- [ ] CORS configuration untuk upload endpoint
+- [x] File type validation (whitelist: jpg, png, gif, webp, mp3, mp4)
+- [x] File size limit (max 20MB)
+- [x] Filename sanitization (prevent path traversal)
+- [x] Upload endpoint tidak menerima executable files
+- [x] CORS configuration untuk upload endpoint
 
 ### Progress Log
 

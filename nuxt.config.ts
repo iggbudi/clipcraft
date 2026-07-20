@@ -1,7 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
-  devtools: { enabled: true },
+  devtools: { enabled: false },
 
   vite: {
     optimizeDeps: {
@@ -20,12 +20,18 @@ export default defineNuxtConfig({
     strict: true
   },
 
+  // Global CSS
+  css: ['~/assets/css/tokens.css'],
+
   // App config
   app: {
     head: {
       title: 'ClipCraft',
       meta: [
         { name: 'description', content: 'Short ad production pipeline' }
+      ],
+      link: [
+        { rel: 'icon', type: 'image/png', href: '/logo.png' }
       ]
     }
   },
@@ -39,6 +45,7 @@ export default defineNuxtConfig({
     promptLlmModel: process.env.PROMPT_LLM_MODEL || '',
     promptLlmModels: process.env.PROMPT_LLM_MODELS || '',
     promptLlmReasoningEffort: process.env.PROMPT_LLM_REASONING_EFFORT || 'high',
+    promptLlmTimeoutSeconds: process.env.PROMPT_LLM_TIMEOUT_SECONDS || '120',
     kieApiKey: process.env.KIE_API_KEY || '',
     kieBaseUrl: process.env.KIE_BASE_URL || 'https://api.kie.ai',
     kieImageModel: process.env.KIE_IMAGE_MODEL || '',

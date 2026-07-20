@@ -564,5 +564,182 @@ Di environment seperti Termux, prioritaskan pure JavaScript packages:
 
 ---
 
-*Last updated: 2026-07-06*
+## Error #13: Naskah audio gagal setelah durasi proyek diedit
+
+**Tanggal**: 2026-07-12
+**Severity**: Medium
+**Gejala**: Tombol pembuatan naskah audio menampilkan error setelah proyek diubah menjadi 10 detik.
+
+### Penyebab
+
+Durasi 10 detik valid. Pada kasus proyek "Iklan Launching Aplikasi AI Video Generator", job storyboard sudah selesai dibuat tetapi hasil storyboard belum disetujui. Karena tahap `storyboard` belum aktif, API audio menolak request sebelum membuat job. UI sebelumnya hanya menampilkan pesan error umum dan status gate dapat belum terbarui.
+
+### Solusi
+
+- Studio Suara menampilkan alasan tahap audio masih terkunci.
+- Gate pipeline diperbarui kembali tepat sebelum request naskah dikirim.
+- Error API `MISSING_DEPENDENCIES` diterjemahkan menjadi instruksi untuk menyetujui tahap yang belum selesai.
+- Target durasi tetap diambil dari nilai proyek; durasi 10 detik menghasilkan batas maksimal 22 kata.
+
+---
+
+## Error #14: Preflight video menemukan konflik storyboard dengan approved sheets
+
+**Tanggal**: 2026-07-12
+**Severity**: High
+
+### Penyebab
+
+Generator prompt storyboard hanya menerima konsep dan timeline scene. Walaupun character, product, dan environment diwajibkan sudah approved, deskripsi ketiga sheet tidak dimasukkan ke request LLM. Model kemudian mengarang home office, wardrobe kasual, dan UI dark mode yang bertentangan dengan bedroom, blazer taupe-beige, serta dashboard web terang yang approved.
+
+### Solusi
+
+Route storyboard sekarang mengambil deskripsi dari prompt record setiap asset aktif dan menyuntikkannya sebagai `APPROVED_CHARACTER_SHEET`, `APPROVED_PRODUCT_SHEET`, dan `APPROVED_ENVIRONMENT_SHEET`. Ketiganya menjadi constraint otoritatif. Storyboard lama yang sudah konflik tetap perlu dibuat ulang dan disetujui kembali.
+
+Perbaikan lanjutan: sesudah prompt baru selesai, UI sebelumnya kembali memilih prompt milik storyboard aktif lama sebelum membuat gambar. Kini UI memakai `promptRecordId` dari metadata job yang baru selesai sehingga gambar versi baru pasti berasal dari prompt baru yang konsisten.
+
+Validator produk juga diperbaiki agar mengenali istilah `web dashboard`/`dashboard web` sebagai interface website dan mengabaikan bentuk produk yang hanya disebut dalam kalimat negatif seperti “no physical packaging”.
+
+Restore halaman Storyboard kini memilih kandidat dari job storyboard paling baru bila statusnya `needs_review`. Versi approved lama hanya menjadi fallback. Prompt preview diambil dari metadata asset yang sedang ditampilkan agar gambar, checklist, dan prompt selalu menunjuk versi yang sama.
+
+## Fitur: Edit naskah suara hasil AI
+
+Studio Suara menyediakan textarea untuk mengedit output AI. Penyimpanan membuat prompt record baru yang tetap terhubung ke project dan sumber awal, membersihkan tag yang tidak didukung Turbo TTS, serta membatasi jumlah kata berdasarkan durasi project. Pembuatan audio diblokir bila perubahan belum disimpan agar TTS selalu menggunakan versi yang terlihat oleh user.
+
+## Perubahan strategi audio video
+
+Audio bawaan hasil generation Grok dan Seedance sekarang dipertahankan sebagai audio final agar sinkron dengan visual. Runner tidak lagi membuang audio provider atau menggantinya melalui mux audio fitted. Asset audio dari `/audio` tetap dipakai sebagai konteks naskah dan pacing pada prompt.
+
+Halaman `/audio` kemudian disederhanakan menjadi pembuatan dan penyuntingan naskah saja. Naskah yang dibuat atau disimpan otomatis menjadi versi aktif tahap audio. Video menerima naskah tersebut sebagai konteks dialog tanpa mewajibkan pembuatan audio mentah, pemilihan voice, fitting durasi, atau review asset audio.
+
+## Error: pilihan Proyek Aktif tidak memperbarui halaman
+
+Sidebar sebelumnya hanya menyimpan ID project ke `localStorage`, sedangkan halaman membacanya sekali saat mount. Pemilih project kini memperbarui state global `active-project-id`; key `NuxtPage` menggabungkan route dan project aktif sehingga halaman yang sedang dibuka otomatis diremount dan mengambil seluruh data milik project baru.
+
+---
+
+## Error #15: Pembuatan prompt Product berjalan tanpa batas
+
+**Tanggal**: 2026-07-14
+**Severity**: High
+
+### Penyebab
+
+Request prompt ke provider tidak memiliki timeout. Job sudah berubah menjadi `running` sebelum request dilakukan, tetapi poller hanya memulihkan job gambar. Jika koneksi provider macet atau server restart, job prompt tertinggal dalam status `running` dan browser terus memantaunya tanpa batas.
+
+### Solusi
+
+- Request Prompt LLM dibatalkan setelah `PROMPT_LLM_TIMEOUT_SECONDS` (default 120 detik).
+- Job `prompt_*` yang terputus ditandai `failed` setelah timeout ditambah grace period 30 detik.
+- Pemantauan browser memiliki deadline; alur prompt di Reference Studio berhenti setelah tiga menit dan mengarahkan operator memeriksa Queue.
+- Timeout membersihkan state tombol agar prompt dapat dicoba ulang tanpa reload halaman.
+
+## Error #16: Model OpenAI reasoning menolak temperature 0.4
+
+**Tanggal**: 2026-07-14
+**Severity**: High
+
+### Penyebab
+
+Adapter hanya menghapus `temperature` ketika `PROMPT_LLM_REASONING_EFFORT=high`. Model keluarga GPT-5 dan o-series tetap hanya menerima temperature default meskipun konfigurasi reasoning menggunakan `medium`, sehingga request prompt gagal dengan HTTP 400 `unsupported_value`.
+
+### Solusi
+
+Adapter sekarang mengenali model OpenAI keluarga `gpt-5*`, `o1*`, `o3*`, dan `o4*` serta tidak mengirim parameter `temperature`. Model OpenAI non-reasoning dan provider OpenAI-compatible lain tetap menerima temperature yang dikonfigurasi.
+
+---
+
+## Error #17: Halaman kosong saat aplikasi pertama dibuka
+
+**Tanggal**: 2026-07-14
+**Severity**: High
+
+### Penyebab
+
+Project aktif baru dipulihkan dari `localStorage` setelah layout selesai mount dan request daftar project selesai. Perubahan state tersebut mengganti `key` komponen `NuxtPage` ketika navigasi awal masih berjalan, sehingga router view dapat dibongkar dan dibuat ulang pada fase bootstrap dan meninggalkan layar kosong sampai hard refresh.
+
+### Solusi
+
+- Project aktif dipulihkan secara sinkron saat state aplikasi pertama dibuat sehingga page key stabil sejak render pertama.
+- `NuxtPage` memakai prop resmi `page-key`, bukan mengganti key wrapper router view.
+- Sidebar langsung mengambil nilai dari state global dan membersihkan ID project tersimpan yang sudah tidak valid.
+- Saat operator mengganti project, state global diperbarui sebelum request pipeline agar halaman tidak menunggu request jaringan untuk diremount.
+- Ditambahkan regression test untuk kontrak initial render dan urutan perubahan project.
+
+---
+
+## Error #18: Pilihan sidebar tidak mengikuti project dari daftar
+
+**Tanggal**: 2026-07-14
+**Severity**: Medium
+
+### Penyebab
+
+Kartu pada halaman Daftar Proyek hanya melakukan navigasi ke `/projects/:id`. Navigasi tersebut tidak memperbarui state global `active-project-id`, sementara select pada sidebar menyimpan salinan nilainya sendiri dan hanya berubah melalui event select.
+
+### Solusi
+
+- Klik kartu project sekarang menetapkan project tersebut sebagai project aktif sebelum navigasi.
+- Layout mengamati perubahan `active-project-id` dari halaman lain, menyinkronkan select sidebar, penyimpanan lokal, dan pipeline navigasi.
+- Menghapus project yang sedang aktif juga mengosongkan pilihan sidebar.
+- Ditambahkan regression test untuk sinkronisasi kartu project dan sidebar.
+
+---
+
+## Error #19: Pustaka meminta berkas media yang sudah hilang
+
+**Tanggal**: 2026-07-14
+**Severity**: Medium
+
+### Penyebab
+
+Database masih dapat memiliki catatan asset untuk kebutuhan histori/audit walaupun berkas fisiknya sudah tidak ada di `storage/media`. Endpoint asset sebelumnya selalu membentuk URL media tanpa memberi tahu UI apakah berkas tersedia. Akibatnya kartu Pustaka langsung meminta URL tersebut dan menghasilkan HTTP 404 di browser.
+
+### Solusi
+
+- Endpoint daftar, detail, dan pembaruan asset sekarang menyertakan flag `available` berdasarkan keberadaan berkas aktual.
+- `MediaCard` menampilkan status **Berkas tidak tersedia** tanpa mengirim request media yang pasti gagal.
+- Pemilih Pustaka mengecualikan asset yang tidak dapat disalin karena berkasnya hilang.
+- Pratinjau hasil di Antrean memberikan pesan audit yang jelas jika record job masih ada tetapi berkas hasil sudah hilang.
+- Ditambahkan regression test untuk kontrak asset unavailable dan fallback UI.
+
+---
+
+## Error #20: Render paket 9:16 gagal pada filter teks FFmpeg Windows
+
+**Tanggal**: 2026-07-14
+**Severity**: High
+
+### Penyebab
+
+Render pack `c7c07b73` gagal saat FFmpeg Windows menjalankan filter `subtitles`/`drawtext`. Path drive-letter pada filter tidak ter-escape dengan benar, lalu build FFmpeg 8.1.1 yang aktif mengalami crash saat inisialisasi fontconfig/libass. Source MP4 juga memiliki stream cover `attached_pic`, sehingga pemilihan stream implisit tidak cukup aman.
+
+### Solusi
+
+- Render teks memakai `drawtext` bertiming per cue dengan file font TTF/OTF eksplisit, bukan bergantung pada fontconfig/libass saat compositing video.
+- Font dicari dari `FFMPEG_FONT_PATH` lalu fallback ke Segoe UI/Arial, DejaVu Sans, Liberation Sans, atau Arial macOS.
+- Path filter Windows di-escape sesuai parser FFmpeg dan stream utama dipilih eksplisit dengan `0:v:0` serta `0:a?`.
+- File ASS/SRT/VTT tetap dibuat sebagai artifact subtitle yang dapat diunduh.
+- Job gagal `b2941423` dipulihkan dan berhasil menghasilkan MP4 `1080×1920`, durasi 10,04 detik, ukuran 6.054.196 byte.
+
+---
+
+## Error #21: Vite gagal menemukan global CSS pada Nuxt 4
+
+**Tanggal**: 2026-07-14
+**Severity**: High
+
+### Penyebab
+
+Pada Nuxt 4, alias `~` mengarah ke source directory `app/`. Konfigurasi `~/app/assets/css/tokens.css` karena itu di-resolve sebagai `app/app/assets/css/tokens.css`, padahal berkas sebenarnya berada di `app/assets/css/tokens.css`.
+
+### Solusi
+
+- Ubah entri global CSS di `nuxt.config.ts` menjadi `~/assets/css/tokens.css`.
+- Verifikasi konfigurasi dengan build Nuxt agar virtual module `.nuxt/css.mjs` dapat mengimpor stylesheet tersebut.
+- Saat verifikasi, build juga menemukan import ikon lama `lucide-vue`; import halaman dashboard diselaraskan ke paket yang terpasang, yaitu `@lucide/vue`.
+
+---
+
+*Last updated: 2026-07-14*
 *Dokumentasi error dari development ClipCraft v1.0.0*

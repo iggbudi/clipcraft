@@ -1,58 +1,57 @@
 <template>
   <div class="queue-page">
-    <h1>Queue</h1>
-    <p>Job status, retry, approve, reject, delete.</p>
+    <h1>Antrean</h1>
+    <p>Pantau proses generasi, tinjau hasil, atau jalankan ulang proses yang gagal.</p>
 
     <!-- Filters -->
     <div class="filters">
       <select v-model="filterStatus" class="filter-select">
-        <option value="">All Status</option>
-        <option value="queued">Queued</option>
-        <option value="running">Running</option>
-        <option value="completed">Completed</option>
-        <option value="failed">Failed</option>
-        <option value="needs_review">Needs Review</option>
+        <option value="">Semua Status</option>
+        <option value="queued">Menunggu</option>
+        <option value="running">Berjalan</option>
+        <option value="completed">Selesai</option>
+        <option value="failed">Gagal</option>
+        <option value="needs_review">Perlu Ditinjau</option>
       </select>
 
       <select v-model="filterKind" class="filter-select">
-        <option value="">All Types</option>
-        <option value="prompt_character">Prompt: Character</option>
-        <option value="prompt_product">Prompt: Product</option>
-        <option value="prompt_environment">Prompt: Environment</option>
+        <option value="">Semua Jenis</option>
+        <option value="prompt_character">Prompt: Karakter</option>
+        <option value="prompt_product">Prompt: Produk</option>
+        <option value="prompt_environment">Prompt: Lingkungan</option>
         <option value="prompt_scene">Prompt: Scene</option>
         <option value="prompt_storyboard">Prompt: Storyboard</option>
-        <option value="prompt_audio_script">Prompt: Audio Script</option>
+        <option value="prompt_audio_script">Prompt: Naskah Audio</option>
         <option value="prompt_video">Prompt: Video</option>
-        <option value="image">Image</option>
+        <option value="image">Gambar</option>
         <option value="audio">Audio</option>
-        <option value="audio_fit">Audio Fit</option>
+        <option value="audio_fit">Penyesuaian Audio</option>
         <option value="video">Video</option>
       </select>
 
       <div class="bulk-actions">
-        <button class="btn-small" @click="retryAllFailed">Retry All Failed</button>
-        <button class="btn-small btn-danger" @click="deleteAllCompleted">Delete All Completed</button>
+        <button class="btn-small" @click="retryAllFailed">Jalankan Ulang yang Gagal</button>
+        <button class="btn-small btn-danger" @click="deleteAllCompleted">Hapus Semua yang Selesai</button>
       </div>
     </div>
 
     <!-- Jobs Table -->
-    <div v-if="loading" class="loading">Loading jobs...</div>
+    <div v-if="loading" class="loading">Memuat antrean...</div>
 
     <div v-else-if="filteredJobs.length === 0" class="empty-state">
       <span class="icon">📋</span>
-      <p>No jobs found</p>
+      <p>Belum ada proses yang sesuai dengan filter.</p>
     </div>
 
     <div v-else class="jobs-table-wrapper">
       <table class="jobs-table">
         <thead>
           <tr>
-            <th>Kind</th>
+            <th>Jenis</th>
             <th>Status</th>
-            <th>Created</th>
-            <th>Provider</th>
-            <th>Output</th>
-            <th>Actions</th>
+            <th>Dibuat</th>
+            <th>Hasil</th>
+            <th>Tindakan</th>
           </tr>
         </thead>
         <tbody>
@@ -62,17 +61,16 @@
             </td>
             <td>
               <span class="status-badge" :class="job.status">
-                {{ job.status }}
+                {{ formatStatus(job.status) }}
               </span>
             </td>
             <td class="date-cell">{{ formatDate(job.created_at) }}</td>
-            <td>{{ job.metadata?.provider || '-' }}</td>
             <td>
               <span v-if="job.result_asset_id" class="output-link" @click="previewOutput(job)">
-                View Output
+                Lihat Hasil
               </span>
-              <span v-else-if="job.last_error" class="error-text" :title="job.last_error">
-                Error
+              <span v-else-if="job.last_error" class="error-text" role="alert">
+                {{ job.last_error }}
               </span>
               <span v-else>-</span>
             </td>
@@ -80,15 +78,20 @@
               <button v-if="job.status === 'failed'" class="btn-small" @click="retryJob(job.id)" title="Retry">
                 ↻
               </button>
-              <button v-if="job.status === 'needs_review'" class="btn-small btn-success" @click="approveJob(job.id)" title="Approve">
+              <button v-if="job.status === 'needs_review'" class="btn-small btn-success" @click="approveJob(job.id)" title="Setujui">
                 ✓
               </button>
-              <button v-if="job.status === 'needs_review'" class="btn-small btn-danger" @click="rejectJob(job.id)" title="Reject">
+              <button v-if="job.status === 'needs_review'" class="btn-small btn-danger" @click="rejectJob(job.id)" title="Tolak">
                 ✗
               </button>
-              <button class="btn-small btn-danger" @click="deleteJob(job.id)" title="Delete">
+              <button class="btn-small btn-danger" @click="deleteJob(job.id)" title="Hapus">
                 🗑
               </button>
+              <AdvancedDetails :entries="[
+                { label: 'Task ID', value: job.id },
+                { label: 'Alasan gagal', value: job.last_error },
+                { label: 'Raw payload', value: job.payload, raw: true },
+              ]" />
             </td>
           </tr>
         </tbody>
@@ -98,17 +101,20 @@
     <!-- Preview Modal -->
     <div v-if="previewAsset" class="modal-overlay" @click.self="previewAsset = null">
       <div class="modal">
-        <h2>Output Preview</h2>
+        <h2>Pratinjau Hasil</h2>
         <div class="preview-content">
-          <img v-if="previewAsset.mime?.startsWith('image/')" :src="previewAsset.url" alt="Preview" />
+          <div v-if="previewAsset.available === false" class="missing-output" role="alert">
+            Berkas hasil sudah tidak tersedia di penyimpanan. Catatan job tetap dipertahankan untuk audit.
+          </div>
+          <img v-else-if="previewAsset.mime?.startsWith('image/')" :src="previewAsset.url" alt="Preview" />
           <audio v-else-if="previewAsset.mime?.startsWith('audio/')" controls :src="previewAsset.url"></audio>
           <video v-else-if="previewAsset.mime?.startsWith('video/')" controls :src="previewAsset.url"></video>
         </div>
         <div class="preview-meta">
-          <span>Filename: {{ previewAsset.filename }}</span>
-          <span>Type: {{ previewAsset.mime }}</span>
+          <span>Nama file: {{ previewAsset.filename }}</span>
+          <span>Jenis: {{ previewAsset.mime }}</span>
         </div>
-        <button class="btn-secondary" @click="previewAsset = null">Close</button>
+        <button class="btn-secondary" @click="previewAsset = null">Tutup</button>
       </div>
     </div>
   </div>
@@ -145,19 +151,23 @@ async function fetchJobs() {
 
 function formatKind(kind: string): string {
   const map: Record<string, string> = {
-    'prompt_character': 'Character',
-    'prompt_product': 'Product',
-    'prompt_environment': 'Environment',
+    'prompt_character': 'Karakter',
+    'prompt_product': 'Produk',
+    'prompt_environment': 'Lingkungan',
     'prompt_scene': 'Scene',
     'prompt_storyboard': 'Storyboard',
-    'prompt_audio_script': 'Audio Script',
+    'prompt_audio_script': 'Naskah Audio',
     'prompt_video': 'Video Prompt',
-    'image': 'Image',
+    'image': 'Gambar',
     'audio': 'Audio',
-    'audio_fit': 'Audio Fit',
+    'audio_fit': 'Penyesuaian Audio',
     'video': 'Video',
   }
   return map[kind] || kind
+}
+
+function formatStatus(status: string): string {
+  return ({ queued: 'Menunggu', running: 'Berjalan', completed: 'Selesai', failed: 'Gagal', needs_review: 'Perlu Ditinjau' } as Record<string, string>)[status] || status
 }
 
 function formatDate(dateStr: string): string {
@@ -170,35 +180,37 @@ async function retryJob(jobId: string) {
     await $fetch(`/api/jobs/${jobId}/retry`, { method: 'POST' })
     await fetchJobs()
   } catch (e: any) {
-    alert('Failed to retry: ' + e.message)
+    alert('Gagal menjalankan ulang: ' + e.message)
   }
 }
 
 async function deleteJob(jobId: string) {
-  if (!confirm('Delete this job?')) return
+  if (!confirm('Hapus pekerjaan ini?')) return
   try {
     await $fetch(`/api/jobs/${jobId}`, { method: 'DELETE' })
     await fetchJobs()
   } catch (e: any) {
-    alert('Failed to delete: ' + e.message)
+    alert('Gagal menghapus: ' + e.message)
   }
 }
 
 async function approveJob(jobId: string) {
   try {
-    await $fetch(`/api/reviews/${jobId}/approve`, { method: 'POST' })
+    const job = jobs.value.find(item => item.id === jobId)
+    await $fetch(`/api/reviews/${jobId}/approve`, { method: 'POST', body: { projectId: job?.project_id } })
     await fetchJobs()
   } catch (e: any) {
-    alert('Failed to approve: ' + e.message)
+    alert('Gagal menyetujui: ' + e.message)
   }
 }
 
 async function rejectJob(jobId: string) {
   try {
-    await $fetch(`/api/reviews/${jobId}/reject`, { method: 'POST' })
+    const job = jobs.value.find(item => item.id === jobId)
+    await $fetch(`/api/reviews/${jobId}/reject`, { method: 'POST', body: { projectId: job?.project_id } })
     await fetchJobs()
   } catch (e: any) {
-    alert('Failed to reject: ' + e.message)
+    alert('Gagal menolak: ' + e.message)
   }
 }
 
@@ -218,10 +230,10 @@ async function retryAllFailed() {
 async function deleteAllCompleted() {
   const completed = jobs.value.filter(j => j.status === 'completed')
   if (completed.length === 0) {
-    alert('No completed jobs to delete')
+    alert('Tidak ada pekerjaan selesai yang dapat dihapus')
     return
   }
-  if (!confirm(`Delete ${completed.length} completed jobs?`)) return
+  if (!confirm(`Hapus ${completed.length} pekerjaan yang sudah selesai?`)) return
 
   for (const job of completed) {
     await deleteJob(job.id)
@@ -233,7 +245,7 @@ async function previewOutput(job: any) {
   try {
     previewAsset.value = await $fetch(`/api/assets/${job.result_asset_id}`)
   } catch (e: any) {
-    alert('Failed to load preview: ' + e.message)
+    alert('Gagal memuat pratinjau: ' + e.message)
   }
 }
 
@@ -332,7 +344,7 @@ onUnmounted(() => {
   font-size: 0.75rem;
   padding: 0.125rem 0.5rem;
   background: #e3f2fd;
-  color: #1565c0;
+  color: var(--color-primary-hover);
   border-radius: 4px;
 }
 
@@ -344,7 +356,7 @@ onUnmounted(() => {
   text-transform: uppercase;
 }
 
-.status-badge.queued { background: #e3f2fd; color: #1565c0; }
+.status-badge.queued { background: #e3f2fd; color: var(--color-primary-hover); }
 .status-badge.running { background: #fff3e0; color: #e65100; }
 .status-badge.completed { background: #e8f5e9; color: #2e7d32; }
 .status-badge.needs_review { background: #fff3e0; color: #e65100; }
@@ -356,7 +368,7 @@ onUnmounted(() => {
 }
 
 .output-link {
-  color: #1976d2;
+  color: var(--color-primary);
   cursor: pointer;
   font-size: 0.8125rem;
 }
@@ -366,9 +378,12 @@ onUnmounted(() => {
 }
 
 .error-text {
+  display: inline-block;
+  max-width: 28rem;
   color: #c62828;
   font-size: 0.8125rem;
-  cursor: help;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .actions-cell {
@@ -436,6 +451,16 @@ onUnmounted(() => {
 
 .preview-content audio {
   width: 100%;
+}
+
+.missing-output {
+  padding: 1rem;
+  border: 1px solid #fdba74;
+  border-radius: 6px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 
 .preview-meta {

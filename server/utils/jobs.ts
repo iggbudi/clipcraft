@@ -13,6 +13,7 @@ export type JobKind =
   | 'audio'
   | 'audio_fit'
   | 'video'
+  | 'publish_render'
 
 export type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'needs_review'
 
@@ -20,16 +21,20 @@ export interface CreateJobParams {
   projectId: string
   kind: JobKind
   payload?: Record<string, any>
+  plannedInputSnapshot?: Record<string, any>
 }
 
 export async function createJob(params: CreateJobParams) {
   const id = randomUUID()
+  await ensureProject(params.projectId)
 
   await query(
     `INSERT INTO jobs (id, project_id, kind, status, payload, created_at, updated_at)
      VALUES (?, ?, ?, 'queued', ?, datetime('now'), datetime('now'))`,
     [id, params.projectId, params.kind, JSON.stringify(params.payload || {})]
   )
+
+  await createGenerationRun(params.projectId, id, params.kind, params.payload || {}, params.plannedInputSnapshot)
 
   return { id, status: 'queued' as JobStatus }
 }

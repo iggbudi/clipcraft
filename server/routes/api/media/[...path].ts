@@ -15,6 +15,9 @@ const MIME_TYPES: Record<string, string> = {
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
   '.mov': 'video/quicktime',
+  '.vtt': 'text/vtt; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
 }
 
 export default defineEventHandler(async (event) => {
@@ -26,7 +29,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: 'Invalid media path' })
   }
 
-  const relativePath = match[1]
+  const relativePath = match[1]!
   const filePath = getFilePath(relativePath)
 
   if (!filePath) {
@@ -39,6 +42,7 @@ export default defineEventHandler(async (event) => {
 
   // Set response headers
   setResponseHeader(event, 'Content-Type', mime)
+  if (['.vtt', '.txt', '.json'].includes(ext)) setResponseHeader(event, 'Content-Disposition', `attachment; filename="${filePath.split(/[\\/]/).pop()}"`)
   setResponseHeader(event, 'Cache-Control', 'public, max-age=86400') // Cache for 1 day
 
   // Stream file

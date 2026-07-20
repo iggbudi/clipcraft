@@ -16,10 +16,16 @@ export default defineNitroPlugin(() => {
   }, 2000)
 })
 
+let pollInFlight = false
+
 async function pollOnce() {
+  if (pollInFlight) return
+  pollInFlight = true
   try {
     await runJobPoller()
   } catch (error) {
     console.error('[poller] Error:', error)
+  } finally {
+    pollInFlight = false
   }
 }

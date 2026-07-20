@@ -86,10 +86,10 @@ tags:
 | Storyboard Image | Generate storyboard | Image in assets |
 
 ### Security Checklist Sprint 4
-- [ ] Scene input sanitization (prevent XSS di dialogue/hook text)
-- [ ] JSON parsing safety untuk structured scene response
-- [ ] Scene ownership check (hanya scene milik project)
-- [ ] Prepared statements untuk scene CRUD
+- [x] Scene input sanitization (prevent XSS di dialogue/hook text)
+- [x] JSON parsing safety untuk structured scene response
+- [x] Scene ownership check (hanya scene milik project)
+- [x] Prepared statements untuk scene CRUD
 
 ### Progress Log
 

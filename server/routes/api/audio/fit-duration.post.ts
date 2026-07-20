@@ -19,6 +19,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const { projectId, rawAudioAssetId, targetDuration } = parsed.data
+  const asset = await query("SELECT id FROM assets WHERE id = ? AND project_id = ? AND type = 'audio_raw'", [rawAudioAssetId, projectId])
+  if (!asset.rows.length) throw createError({ statusCode: 400, message: 'Raw audio does not belong to project' })
   const job = await createJob({
     projectId,
     kind: 'audio_fit',

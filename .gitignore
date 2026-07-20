@@ -31,3 +31,7 @@ data/*.db-wal
 # Uploaded media
 storage/media/*
 !storage/media/.gitkeep
+
+# Secret files
+Gear google skill.txt
+api openai 9router.txt

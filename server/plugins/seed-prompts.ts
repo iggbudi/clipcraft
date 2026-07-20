@@ -31,13 +31,19 @@ const PROMPTS = [
   },
   {
     key: 'audio_script_v1',
-    title: 'Audio Script - ElevenLabs v3 Style',
+    title: 'Audio Script - ElevenLabs Turbo 2.5',
     file: 'prompts/audio-script.md',
   },
   {
     key: 'seedance2_video_prompt_v1',
-    title: 'Seedance 2 Video Prompt - OptiPro Stable',
+    // Legacy key retained so existing prompt lineage remains readable.
+    title: 'Provider-Aware Video Prompt',
     file: 'prompts/video-prompt.md',
+  },
+  {
+    key: 'publish_draft_v1',
+    title: 'Editable Publication Draft',
+    file: 'prompts/publish-draft.md',
   },
 ]
 
